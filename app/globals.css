@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./theme-ivoire.css";
 
 @theme {
   --color-noir: #0c0c0e;

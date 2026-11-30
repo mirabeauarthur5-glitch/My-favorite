@@ -4,6 +4,10 @@ import { NextResponse, type NextRequest } from "next/server";
 const PUBLIC = ["/login", "/auth"];
 
 export async function middleware(req: NextRequest) {
+  // Aperçus de conception : développement uniquement (la page renvoie 404 en production).
+  if (process.env.NODE_ENV !== "production" && req.nextUrl.pathname.startsWith("/apercu")) {
+    return NextResponse.next();
+  }
   let res = NextResponse.next({ request: req });
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

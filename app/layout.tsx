@@ -3,6 +3,9 @@ import "@fontsource-variable/inter";
 import "@fontsource/cormorant-garamond/400.css";
 import "@fontsource/cormorant-garamond/500.css";
 import "@fontsource/cormorant-garamond/400-italic.css";
+import "@fontsource/dm-serif-display/400.css";
+import "@fontsource/dm-serif-display/400-italic.css";
+import "@fontsource-variable/dm-sans";
 import "./globals.css";
 import { ServiceWorker } from "@/components/ServiceWorker";
 

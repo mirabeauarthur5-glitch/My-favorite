@@ -1,0 +1,61 @@
+/* Phase 1 — design system ivoire / vert forêt (audit Phase 0).
+   Couches : base → rôle. Le mode sombre ne changera que les rôles. */
+@theme {
+  --color-fond: #f6f2ea;
+  --color-surface: #ebe5d7;
+  --color-surface-2: #f1ece0;
+  --color-lisere: #d4c8b0;
+  --color-foret: #2b4336;
+  --color-foret-2: #23372e;
+  --color-terracotta: #bf7164;
+  --color-or: #c49f68;
+  --color-sauge: #a4b09c;
+  --color-encre: #24352d;
+  --color-encre-doux: #6a5f4e;
+  --color-or-fonce: #8a6a45;
+  --color-bord-nav: #bfa876;
+  --color-sauge-clair: #ccd3c3;
+  --color-sable: #e8d8be;
+  --font-display: "DM Serif Display", "Playfair Display", Georgia, serif;
+  --font-ui: "DM Sans Variable", "DM Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+.theme-ivoire {
+  background: var(--color-fond);
+  color: var(--color-encre);
+  font-family: var(--font-ui);
+}
+.theme-ivoire ::selection { background: color-mix(in srgb, var(--color-or) 35%, transparent); }
+
+.mf-card {
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-lisere);
+  border-radius: 20px;
+  box-shadow: 0 1px 0 rgb(255 255 255 / .7) inset, 0 6px 18px -12px rgb(42 65 55 / .25);
+}
+/* carte à double liseré */
+.mf-card-double { position: relative; }
+.mf-card-double::after {
+  content: ""; position: absolute; inset: 5px; border-radius: 15px;
+  border: 1px solid color-mix(in srgb, var(--color-lisere) 70%, transparent); pointer-events: none;
+}
+
+.mf-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+  min-height: 44px; padding: 0 1.25rem; border-radius: 999px;
+  font-weight: 600; font-size: .9375rem;
+  transition: transform .18s cubic-bezier(.2,.8,.2,1), background-color .18s, border-color .18s;
+}
+.mf-btn:active { transform: scale(.97); }
+.mf-btn:focus-visible, .mf-focus:focus-visible { outline: 2px solid var(--color-or); outline-offset: 2px; }
+.mf-btn-plein { background: var(--color-foret); color: var(--color-fond); }
+.mf-btn-plein:hover { background: var(--color-foret-2); }
+.mf-btn-contour { border: 1px solid var(--color-foret); color: var(--color-foret); }
+.mf-btn-contour:hover { background: color-mix(in srgb, var(--color-foret) 6%, transparent); }
+.mf-btn-ivoire { background: var(--color-fond); color: var(--color-foret); }
+
+.mf-eyebrow { font-size: .75rem; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--color-encre-doux); }
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-ivoire *, .theme-ivoire *::before, .theme-ivoire *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; }
+}
