@@ -11,7 +11,7 @@ export function Mascot({ size = 120, mood = "happy", className, title }: { size?
   const blush = "#BF7164";
   const gold = "#C49F68";
   return (
-    <svg width={size} height={size} viewBox="0 0 120 120" className={className} role={title ? "img" : undefined} aria-label={title} aria-hidden={title ? undefined : true}>
+    <svg width={size} height={size} viewBox="0 0 120 120" className={`mascot ${className ?? ""}`} role={title ? "img" : undefined} aria-label={title} aria-hidden={title ? undefined : true}>
       {/* oreilles */}
       <circle cx="34" cy="30" r="13" fill={body} />
       <circle cx="86" cy="30" r="13" fill={body} />

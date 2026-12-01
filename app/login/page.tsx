@@ -75,7 +75,7 @@ export default function LoginPage() {
   return (
     <main className="relative z-10 mx-auto flex min-h-dvh max-w-md flex-col justify-center bg-paper px-6 py-12">
       <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
-        <div className="mb-8 flex flex-col items-center text-center">
+        <div className="mb-16 flex flex-col items-center text-center">
           <Monogram size={64} />
           <h1 className="mt-5 font-serif text-3xl tracking-[0.14em] text-ink">MY FAVORITE</h1>
           <p className="mt-2 font-serif text-lg italic text-mute">Some connections deserve their own space.</p>

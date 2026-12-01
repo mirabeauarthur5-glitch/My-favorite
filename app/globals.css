@@ -162,3 +162,6 @@ h1, h2, h3 { letter-spacing: -0.01em; }
 
 /* L'ancien grain (fond sombre) n'est plus utilisé ; la classe reste neutre. */
 .grain::before { content: none; }
+
+/* En mode sombre, un halo ivoire détache la mascotte (vert très foncé) du fond forêt. */
+[data-theme="dark"] .mascot { filter: drop-shadow(0 0 1px rgb(248 244 233 / .7)) drop-shadow(0 0 10px rgb(248 244 233 / .25)); }
