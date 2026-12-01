@@ -1,12 +1,14 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { Brain, ChevronRight, Lock, MessageCirclePlus, Settings2 } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useSession } from "@/components/session";
 import { PageHeader } from "@/components/PageHeader";
-import { EmptyState, Mascot } from "@/components/Mascot";
+import { EmptyState } from "@/components/Mascot";
+import { LiveMascot } from "@/components/motion";
+import { DURATION, EASE, SPRING } from "@/lib/motion";
 import { useMuse } from "@/components/muse/MuseProvider";
 import { listConversations, type MuseConversation } from "@/lib/muse/store";
 import { dayLabel } from "@/lib/format";
@@ -33,6 +35,7 @@ export default function MuseHome() {
   const { key, lock } = useMuse();
   const [items, setItems] = useState<MuseConversation[] | null>(null);
   const [error, setError] = useState(false);
+  const reduce = useReducedMotion();
 
   const load = useCallback(async () => {
     if (!key) return;
@@ -63,7 +66,7 @@ export default function MuseHome() {
       />
       <div className="space-y-6 px-5">
         <motion.section initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="card-hero flex items-center gap-4 p-5">
-          <Mascot size={72} mood="happy" />
+          <LiveMascot size={72} mood="happy" />
           <div className="min-w-0 flex-1">
             <p className="font-serif text-xl">De quoi as-tu envie de parler ?</p>
             <Link href="/muse/c/nouvelle" className="btn mt-3 bg-surface text-ink">
@@ -102,8 +105,13 @@ export default function MuseHome() {
             <EmptyState title="Rien pour l'instant." text="Tes échanges avec MUSE apparaîtront ici, chiffrés avec ta clé." />
           ) : (
             <ul className="mt-3 space-y-2">
-              {items.map((c) => (
-                <li key={c.id}>
+              {items.map((c, i) => (
+                <motion.li
+                  key={c.id}
+                  initial={{ opacity: 0, y: reduce || i >= 12 ? 0 : 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={i < 12 && !reduce ? { ...SPRING.soft, delay: i * 0.04 } : { duration: DURATION.fast, ease: EASE }}
+                >
                   <Link href={`/muse/c/${c.id}`} className="card flex min-h-14 items-center gap-3 p-4">
                     <div className="min-w-0 flex-1">
                       <p className={c.unreadable ? "truncate text-sm italic text-mute" : "truncate text-sm font-medium text-ink"}>{c.title}</p>
@@ -111,7 +119,7 @@ export default function MuseHome() {
                     </div>
                     <ChevronRight size={18} className="shrink-0 text-mute" />
                   </Link>
-                </li>
+                </motion.li>
               ))}
             </ul>
           )}

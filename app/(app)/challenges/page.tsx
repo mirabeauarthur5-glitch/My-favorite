@@ -1,7 +1,7 @@
 "use client";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useAnimationControls, useReducedMotion } from "framer-motion";
 import { ArrowLeft, Check, Clock, Loader2, Plus, RefreshCw, Send, Shuffle, Sparkles, X, Camera } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useSession } from "@/components/session";
@@ -12,6 +12,8 @@ import { AudioPlayer, Lightbox, MediaImage } from "@/components/media";
 import { AudioRecorder } from "@/components/AudioRecorder";
 import { uploadMedia, computeWaveform } from "@/lib/media";
 import { cn, dateTime } from "@/lib/format";
+import { Confetti } from "@/components/motion";
+import { DURATION, EASE, SPRING, haptic } from "@/lib/motion";
 import type { Challenge, ChallengeCategory, ChallengeEvent, ChallengeTemplate, ResponseType } from "@/lib/types";
 import { CATEGORY_LABEL, STATUS_LABEL } from "@/lib/types";
 
@@ -132,11 +134,12 @@ function Challenges() {
         {!partner && <p className="card p-4 text-sm text-mute">Les défis seront disponibles dès que ton favori aura rejoint MY FAVORITE.</p>}
 
         {daily && (
-          <motion.section initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="card-hero p-6">
-            <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.18em] opacity-80"><Sparkles className="h-3.5 w-3.5" aria-hidden /> Idée du jour · {CATEGORY_LABEL[daily.category]}</p>
-            <p className="mt-3 font-serif text-2xl leading-snug">{daily.prompt}</p>
-            <p className="mt-2 text-sm opacity-80">Réponse : {RESPONSE_LABEL[daily.response_type].toLowerCase()}</p>
-            <button type="button" disabled={!partner} onClick={() => setProposal(daily)} className="btn mt-5 bg-paper text-ink hover:opacity-90">
+          <motion.section initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="card-hero relative overflow-hidden p-6">
+            <DailyGlow />
+            <p className="relative flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.18em] opacity-80"><Sparkles className="h-3.5 w-3.5" aria-hidden /> Idée du jour · {CATEGORY_LABEL[daily.category]}</p>
+            <p className="relative mt-3 font-serif text-2xl leading-snug">{daily.prompt}</p>
+            <p className="relative mt-2 text-sm opacity-80">Réponse : {RESPONSE_LABEL[daily.response_type].toLowerCase()}</p>
+            <button type="button" disabled={!partner} onClick={() => setProposal(daily)} className="btn relative mt-5 bg-paper text-ink hover:opacity-90">
               <Send className="h-4 w-4" aria-hidden /> Proposer ce défi
             </button>
           </motion.section>
@@ -192,9 +195,41 @@ function Challenges() {
   );
 }
 
+/** Halo doré qui respire doucement derrière l'idée du jour (immobile si mouvement réduit). */
+function DailyGlow() {
+  const reduce = useReducedMotion();
+  return (
+    <motion.span
+      aria-hidden
+      className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full"
+      style={{ background: "radial-gradient(circle, rgb(196 159 104 / .45) 0%, rgb(196 159 104 / 0) 70%)" }}
+      initial={{ opacity: 0.5, scale: 1 }}
+      animate={reduce ? { opacity: 0.6 } : { opacity: [0.45, 0.85, 0.45], scale: [1, 1.08, 1] }}
+      transition={reduce ? { duration: DURATION.base } : { duration: 4.5, repeat: Infinity, ease: "easeInOut" }}
+    />
+  );
+}
+
+/** Tampon « Relevé » posé sur la carte d'un défi terminé ; il s'abat avec un petit rebond juste après « J'ai terminé ». */
+function Stamp({ play }: { play: boolean }) {
+  const reduce = useReducedMotion();
+  return (
+    <motion.span
+      aria-hidden
+      className="pointer-events-none absolute right-4 top-4 select-none rounded-lg border-2 border-terracotta px-3 py-1 font-serif text-lg uppercase tracking-[0.12em] text-terracotta"
+      initial={play ? (reduce ? { opacity: 0, rotate: -12 } : { opacity: 0, scale: 1.8, rotate: -4 }) : false}
+      animate={{ opacity: 0.9, scale: 1, rotate: -12 }}
+      transition={play && !reduce ? { ...SPRING.pop, delay: 0.25 } : { duration: DURATION.fast }}
+    >
+      Relevé
+    </motion.span>
+  );
+}
+
 function Section({ title, items, empty, muted }: { title: string; items: Challenge[]; empty?: string; muted?: boolean }) {
   const router = useRouter();
   const { userId, nameOf } = useSession();
+  const reduce = useReducedMotion();
   if (!items.length && !empty) return null;
   return (
     <section>
@@ -203,16 +238,21 @@ function Section({ title, items, empty, muted }: { title: string; items: Challen
         <p className="text-sm text-mute">{empty}</p>
       ) : (
         <ul className="space-y-2">
-          {items.map((c) => (
-            <li key={c.id}>
-              <button type="button" onClick={() => router.push(`/challenges?c=${c.id}`)} className={cn("card w-full p-4 text-left transition-colors hover:border-forest/40", muted && "opacity-75")}>
+          {items.map((c, i) => (
+            <motion.li
+              key={c.id}
+              initial={{ opacity: 0, y: reduce || i >= 12 ? 0 : 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={i < 12 && !reduce ? { ...SPRING.soft, delay: i * 0.05 } : { duration: DURATION.fast, ease: EASE }}
+            >
+              <motion.button type="button" whileTap={reduce ? undefined : { scale: 0.98 }} onClick={() => router.push(`/challenges?c=${c.id}`)} className={cn("card w-full p-4 text-left transition-colors hover:border-forest/40", muted && "opacity-75")}>
                 <div className="flex items-center justify-between gap-2 text-xs text-mute">
                   <span>{CATEGORY_LABEL[c.category]} · {c.created_by === userId ? `pour ${nameOf(c.assignee_id)}` : `de ${nameOf(c.created_by)}`}</span>
                   <span className={cn("chip shrink-0", c.status === "accepted" && "border-forest/50 text-forest")}>{c.validated_at ? "Relevé ✨" : STATUS_LABEL[c.status]}</span>
                 </div>
                 <p className="mt-2 font-serif text-lg leading-snug text-ink">{c.prompt}</p>
-              </button>
-            </li>
+              </motion.button>
+            </motion.li>
           ))}
         </ul>
       )}
@@ -308,6 +348,10 @@ function ChallengeDetail({ id, initial, onBack, onChanged }: { id: string; initi
   const [answer, setAnswer] = useState("");
   const [lightbox, setLightbox] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
+  const reduce = useReducedMotion();
+  const card = useAnimationControls();
+  const [confetti, setConfetti] = useState(0);
+  const [justCompleted, setJustCompleted] = useState(false);
 
   const load = useCallback(async () => {
     const [{ data: ch }, { data: ev }] = await Promise.all([
@@ -335,9 +379,28 @@ function ChallengeDetail({ id, initial, onBack, onChanged }: { id: string; initi
     const { data, error } = await supabase.rpc("challenge_action", { p_challenge_id: id, p_action: action, p_until: until ?? null });
     setBusy(null);
     if (error) return setError(errMsg(error));
+    celebrate(action);
     onChanged();
     if (action === "replace" && data && data !== id) router.replace(`/challenges?c=${data}`);
     else load();
+  }
+
+  /** Réponse visuelle à une action réussie (n'attend rien : la donnée se recharge en parallèle). */
+  function celebrate(action: string) {
+    if (action === "accept") {
+      // La carte se soulève puis se repose, « en cours ».
+      haptic(10);
+      if (!reduce) card.start({ y: [0, -14, 0], scale: [1, 1.025, 1], transition: { duration: 0.65, ease: EASE, times: [0, 0.4, 1] } });
+    } else if (action === "postpone") {
+      // « Plus tard » : la carte glisse doucement de côté puis revient, mise de côté.
+      if (!reduce) card.start({ x: [0, 36, 0], opacity: [1, 0.55, 1], rotate: [0, 1.5, 0], transition: { duration: 0.7, ease: EASE } });
+    } else if (action === "complete") {
+      // Défi relevé : confettis (un des trois moments réservés) + tampon « Relevé ».
+      setJustCompleted(true);
+      setConfetti((n) => n + 1);
+      haptic([12, 60, 18]);
+      if (!reduce) card.start({ scale: [1, 0.985, 1], transition: { duration: 0.4, ease: EASE } });
+    }
   }
 
   async function respond(payload: { body?: string; media_id?: string }) {
@@ -396,14 +459,27 @@ function ChallengeDetail({ id, initial, onBack, onChanged }: { id: string; initi
         <div className="space-y-3 px-5" aria-busy="true"><span className="skeleton block h-44 !rounded-[1.25rem]" /><span className="skeleton block h-11 w-2/3" /></div>
       ) : (
         <div className="space-y-6 px-5">
-          <section className="card p-6">
-            <p className="text-xs text-mute">{isCreator ? `Pour ${nameOf(c.assignee_id)}` : `De ${nameOf(c.created_by)}`} · {dateTime(c.created_at)}</p>
+          <motion.section animate={card} className="card relative overflow-hidden p-6">
+            {(c.status === "completed" || !!c.validated_at) && <Stamp play={justCompleted} />}
+            <p className="pr-24 text-xs text-mute">{isCreator ? `Pour ${nameOf(c.assignee_id)}` : `De ${nameOf(c.created_by)}`} · {dateTime(c.created_at)}</p>
             <p className="mt-3 font-serif text-3xl leading-snug text-ink">{c.prompt}</p>
             <div className="mt-4 flex flex-wrap gap-2">
-              <span className="chip border-forest/50 text-forest">{c.validated_at ? "Relevé ✨" : c.status === "postponed" ? "Gardé pour plus tard" : STATUS_LABEL[c.status]}</span>
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.span
+                  key={`${c.status}-${!!c.validated_at}`}
+                  role="status"
+                  className="chip border-forest/50 text-forest"
+                  initial={{ opacity: 0, y: reduce ? 0 : 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: reduce ? 0 : -6 }}
+                  transition={{ duration: DURATION.fast, ease: EASE }}
+                >
+                  {c.validated_at ? "Relevé ✨" : c.status === "postponed" ? "Gardé pour plus tard" : STATUS_LABEL[c.status]}
+                </motion.span>
+              </AnimatePresence>
               <span className="chip">Réponse : {RESPONSE_LABEL[c.response_type].toLowerCase()}</span>
             </div>
-          </section>
+          </motion.section>
 
           {/* Actions */}
           <div className="flex flex-wrap gap-2">
@@ -462,20 +538,21 @@ function ChallengeDetail({ id, initial, onBack, onChanged }: { id: string; initi
             <p className="eyebrow mb-3">Fil du défi</p>
             <ol className="relative space-y-4 border-l border-line pl-5">
               {events.map((e) => (
-                <li key={e.id} className="relative">
+                <motion.li key={e.id} className="relative" initial={{ opacity: 0, x: reduce ? 0 : -8 }} animate={{ opacity: 1, x: 0 }} transition={SPRING.soft}>
                   <span aria-hidden className={cn("absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full", e.type === "response" ? "bg-forest" : "bg-line")} />
                   <p className="text-xs text-mute">
                     <span className="text-ink">{nameOf(e.actor_id)}</span> {e.type === "response" ? "a répondu" : EVENT_LABEL[e.type] ?? e.type} · {dateTime(e.created_at)}
                   </p>
                   {e.body && <p className="mt-1.5 whitespace-pre-wrap break-words rounded-2xl border border-line bg-surface px-4 py-2.5 text-sm text-ink">{e.body}</p>}
                   {e.media_id && <MediaResponse id={e.media_id} onOpen={setLightbox} />}
-                </li>
+                </motion.li>
               ))}
             </ol>
           </section>
         </div>
       )}
       <Lightbox url={lightbox} onClose={() => setLightbox(null)} />
+      <Confetti fire={confetti} origin={{ x: 0.5, y: 0.3 }} />
     </div>
   );
 }

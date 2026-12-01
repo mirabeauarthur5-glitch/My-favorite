@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion, type PanInfo } from "framer-motion";
 import { ArrowLeft, Loader2, Trash2 } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { PageHeader } from "@/components/PageHeader";
@@ -10,6 +10,59 @@ import { useMuse } from "@/components/muse/MuseProvider";
 import { deleteMemories, listMemories, type MuseMemory } from "@/lib/muse/store";
 import { cn, dateLong } from "@/lib/format";
 import { Toggle } from "@/components/muse/Toggle";
+import { SPRING, haptic } from "@/lib/motion";
+
+/** Distance (px) à partir de laquelle un glissement vers la gauche supprime le souvenir. */
+const SWIPE_DELETE = 110;
+
+/**
+  Souvenir qu'on peut balayer vers la gauche pour le supprimer (ressort au relâché).
+  Le bouton corbeille reste disponible pour le clavier et les lecteurs d'écran.
+*/
+function MemoryRow({ m, index, selected, busy, onToggle, onRemove }: { m: MuseMemory; index: number; selected: boolean; busy: boolean; onToggle: () => void; onRemove: () => void }) {
+  const reduce = useReducedMotion();
+  const onDragEnd = (_: unknown, info: PanInfo) => {
+    if (info.offset.x < -SWIPE_DELETE || info.velocity.x < -700) {
+      haptic(12);
+      onRemove();
+    }
+  };
+  return (
+    <motion.li
+      layout={!reduce}
+      initial={{ opacity: 0, y: reduce || index >= 12 ? 0 : 10 }}
+      animate={{ opacity: 1, y: 0, transition: { ...SPRING.soft, delay: Math.min(index, 12) * 0.04 } }}
+      exit={{ opacity: 0, x: reduce ? 0 : -120, transition: { duration: 0.22 } }}
+      transition={SPRING.soft}
+      className="relative"
+    >
+      {/* Fond révélé par le glissement. */}
+      <div aria-hidden className="absolute inset-0 flex items-center justify-end rounded-[1.25rem] bg-terracotta/15 pr-5 text-danger">
+        <Trash2 size={18} />
+      </div>
+      <motion.div
+        drag={reduce || busy ? false : "x"}
+        dragDirectionLock
+        dragConstraints={{ left: 0, right: 0 }}
+        dragElastic={{ left: 0.7, right: 0.05 }}
+        dragTransition={{ bounceStiffness: 500, bounceDamping: 30 }}
+        onDragEnd={onDragEnd}
+        className={cn("card relative flex items-start gap-3 p-3", selected && "border-forest")}
+      >
+        <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-start gap-3 p-1">
+          <input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-forest" checked={selected} onChange={onToggle} />
+          <span className="min-w-0">
+            <span className={cn("block whitespace-pre-wrap break-words text-sm", m.unreadable ? "italic text-mute" : "text-ink")}>{m.text}</span>
+            <span className="mt-1 block text-xs text-mute">{dateLong(m.created_at)}</span>
+          </span>
+        </label>
+        <button type="button" aria-label="Supprimer ce souvenir" disabled={busy} onClick={onRemove} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-mute hover:text-danger">
+          <Trash2 size={18} />
+        </button>
+      </motion.div>
+    </motion.li>
+  );
+}
 
 export default function MuseMemoriesPage() {
   const sb = supabaseBrowser();
@@ -106,20 +159,9 @@ export default function MuseMemoriesPage() {
               </button>
             </div>
             <ul className="space-y-2">
-              <AnimatePresence initial={false}>
-                {items.map((m) => (
-                  <motion.li key={m.id} layout exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.2 }} className={cn("card flex items-start gap-3 p-3", selected.has(m.id) && "border-forest")}>
-                    <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-start gap-3 p-1">
-                      <input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-forest" checked={selected.has(m.id)} onChange={() => toggle(m.id)} />
-                      <span className="min-w-0">
-                        <span className={cn("block whitespace-pre-wrap break-words text-sm", m.unreadable ? "italic text-mute" : "text-ink")}>{m.text}</span>
-                        <span className="mt-1 block text-xs text-mute">{dateLong(m.created_at)}</span>
-                      </span>
-                    </label>
-                    <button type="button" aria-label="Supprimer ce souvenir" disabled={busy} onClick={() => remove([m.id])} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-mute hover:text-danger">
-                      <Trash2 size={18} />
-                    </button>
-                  </motion.li>
+              <AnimatePresence>
+                {items.map((m, i) => (
+                  <MemoryRow key={m.id} m={m} index={i} selected={selected.has(m.id)} busy={busy} onToggle={() => toggle(m.id)} onRemove={() => remove([m.id])} />
                 ))}
               </AnimatePresence>
             </ul>

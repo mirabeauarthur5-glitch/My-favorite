@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { Check, Loader2, ShieldCheck, TriangleAlert } from "lucide-react";
-import { Mascot } from "@/components/Mascot";
+import { LiveMascot } from "@/components/motion";
 import { PageHeader } from "@/components/PageHeader";
 import { NewPassphraseFields, newPassphraseValid } from "./PassphraseFields";
 import { useMuse } from "./MuseProvider";
@@ -44,7 +44,7 @@ export function SetupFlow() {
       <div className="h-full overflow-y-auto pb-8">
         <PageHeader eyebrow="MUSE" title="Ta confidente." subtitle="Un espace rien qu'à toi, avant de commencer." />
         <div className="space-y-4 px-5">
-          <div className="flex justify-center"><Mascot size={110} mood="curious" /></div>
+          <div className="flex justify-center"><LiveMascot size={110} mood="curious" /></div>
           <section className="card p-5">
             <h2 className="flex items-center gap-2 font-serif text-xl text-ink"><ShieldCheck size={20} className="text-forest" /> Ce qui est garanti.</h2>
             <ul className="mt-3 space-y-2.5">

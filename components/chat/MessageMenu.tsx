@@ -102,8 +102,8 @@ export function MessageMenu({
               aria-pressed={myEmoji === e}
               className="flex h-11 w-11 items-center justify-center rounded-full text-2xl aria-pressed:bg-surface-2"
               initial={reduce ? false : { opacity: 0, scale: 0.4, y: 6 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              transition={{ ...SPRING.pop, delay: reduce ? 0 : 0.03 + i * 0.03 }}
+              animate={{ opacity: 1, scale: 1, y: 0, transition: { ...SPRING.pop, delay: reduce ? 0 : 0.03 + i * 0.03 } }}
+              transition={SPRING.snappy}
               whileHover={reduce ? undefined : { scale: 1.18 }}
               whileTap={{ scale: 0.88 }}
             >

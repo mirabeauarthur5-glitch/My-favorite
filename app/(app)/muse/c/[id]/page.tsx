@@ -2,13 +2,16 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, Bookmark, BookmarkCheck, Loader2, RotateCw, SendHorizontal, Trash2 } from "lucide-react";
+import { AnimatePresence, motion, useAnimationControls, useReducedMotion } from "framer-motion";
+import { ArrowLeft, Bookmark, BookmarkCheck, Brain, Loader2, RotateCw, SendHorizontal, Trash2 } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useSession } from "@/components/session";
 import { EmptyState, Mascot } from "@/components/Mascot";
 import { useMuse } from "@/components/muse/MuseProvider";
 import { Sheet } from "@/components/muse/Sheet";
+import { PearlFlight, type PearlTrip } from "@/components/muse/MemoryPearl";
+import { StreamText } from "@/components/muse/StreamText";
+import { DURATION, SPRING, haptic } from "@/lib/motion";
 import {
   addMemory, addMessage, createConversation, deleteConversation, listMemories, loadMessages, touchConversation, type MuseMessage,
 } from "@/lib/muse/store";
@@ -45,6 +48,13 @@ function MuseChat() {
   const memoriesRef = useRef<string[] | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const firstId = useRef(convId);
+  const reduce = useReducedMotion();
+  // Messages déjà là au chargement : simple fondu. Les nouveaux arrivent sur un ressort (et MUSE « s'écrit »).
+  const historyIds = useRef<Set<string> | null>(null);
+  if (historyIds.current === null && messages !== null) historyIds.current = new Set(messages.map((m) => m.id));
+  const memIconRef = useRef<HTMLAnchorElement>(null);
+  const memIcon = useAnimationControls();
+  const [pearls, setPearls] = useState<PearlTrip[]>([]);
 
   const load = useCallback(async () => {
     if (!key || !firstId.current) return;
@@ -127,8 +137,19 @@ function MuseChat() {
     }
   };
 
+  const flyPearl = (m: MuseMessage) => {
+    if (reduce) return;
+    const bubble = document.getElementById(`muse-msg-${m.id}`);
+    const icon = memIconRef.current;
+    if (!bubble || !icon) return;
+    const r = icon.getBoundingClientRect();
+    setPearls((p) => [...p, { key: Date.now(), from: bubble.getBoundingClientRect(), to: { x: r.left + r.width / 2, y: r.top + r.height / 2 }, mine: m.role === "user" }]);
+  };
+
   const remember = async (m: MuseMessage) => {
     if (!key || remembered.has(m.id)) return;
+    flyPearl(m);
+    haptic(8);
     try {
       await addMemory(sb, key, userId, m.text);
       setRemembered((s) => new Set(s).add(m.id));
@@ -160,6 +181,13 @@ function MuseChat() {
           <p className="eyebrow">MUSE</p>
           <p className="truncate font-serif text-xl text-ink">Rien qu&apos;à toi.</p>
         </div>
+        {prefs.memory_enabled && (
+          <motion.span animate={memIcon} className="inline-flex">
+            <Link ref={memIconRef} href="/muse/memoires" aria-label="Ce que MUSE retient" className="flex h-11 w-11 items-center justify-center rounded-full text-mute hover:text-forest">
+              <Brain size={18} />
+            </Link>
+          </motion.span>
+        )}
         {convId && (
           <button type="button" onClick={() => setConfirmDelete(true)} aria-label="Supprimer la conversation" className="flex h-11 w-11 items-center justify-center rounded-full text-mute hover:text-danger"><Trash2 size={18} /></button>
         )}
@@ -187,14 +215,24 @@ function MuseChat() {
           </div>
         ) : (
           <ul className="space-y-3">
-            {messages.map((m) => (
-              <motion.li key={m.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }} className={cn("flex flex-col", m.role === "user" ? "items-end" : "items-start")}>
-                <div className={cn(
+            {messages.map((m) => {
+              const fresh = !historyIds.current?.has(m.id);
+              const mine = m.role === "user";
+              return (
+              <motion.li
+                key={m.id}
+                initial={fresh && !reduce ? { opacity: 0, y: 10, x: mine ? 12 : -6, scale: 0.96 } : { opacity: 0 }}
+                animate={{ opacity: 1, y: 0, x: 0, scale: 1 }}
+                transition={fresh && !reduce ? SPRING.soft : { duration: DURATION.fast }}
+                style={{ originX: mine ? 1 : 0, originY: 1 }}
+                className={cn("flex flex-col", mine ? "items-end" : "items-start")}
+              >
+                <div id={`muse-msg-${m.id}`} className={cn(
                   "max-w-[85%] whitespace-pre-wrap break-words rounded-3xl px-4 py-2.5 text-[15px] leading-relaxed",
                   m.role === "user" ? "rounded-br-md bg-forest text-on-forest" : "rounded-bl-md border border-line bg-surface text-ink",
                   m.unreadable && "italic text-mute"
                 )}>
-                  {m.text}
+                  {m.role === "muse" && !m.unreadable ? <StreamText text={m.text} play={fresh} /> : m.text}
                 </div>
                 <div className="mt-0.5 flex items-center gap-1 px-1">
                   <span className="text-xs text-mute">{timeHM(m.created_at)}</span>
@@ -205,22 +243,52 @@ function MuseChat() {
                       disabled={remembered.has(m.id)}
                       className="flex min-h-11 items-center gap-1 rounded-full px-2 text-xs text-mute hover:text-forest disabled:text-forest"
                     >
-                      {remembered.has(m.id) ? <><BookmarkCheck size={14} /> Retenu</> : <><Bookmark size={14} /> Retenir ceci</>}
+                      <AnimatePresence mode="wait" initial={false}>
+                        <motion.span
+                          key={remembered.has(m.id) ? "on" : "off"}
+                          className="inline-flex items-center gap-1"
+                          initial={{ opacity: 0, scale: reduce ? 1 : 0.8 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          exit={{ opacity: 0 }}
+                          transition={SPRING.pop}
+                        >
+                          {remembered.has(m.id) ? <><BookmarkCheck size={14} /> Retenu</> : <><Bookmark size={14} /> Retenir ceci</>}
+                        </motion.span>
+                      </AnimatePresence>
                     </button>
                   )}
                 </div>
               </motion.li>
-            ))}
+              );
+            })}
           </ul>
         )}
 
-        {thinking && (
-          <div className="mt-3 flex items-center gap-1.5 rounded-3xl rounded-bl-md border border-line bg-surface px-4 py-3 w-fit" role="status" aria-label="MUSE écrit">
-            {[0, 1, 2].map((i) => (
-              <motion.span key={i} className="h-2 w-2 rounded-full bg-sage" animate={{ opacity: [0.3, 1, 0.3], y: [0, -3, 0] }} transition={{ duration: 1, repeat: Infinity, delay: i * 0.15 }} />
-            ))}
-          </div>
-        )}
+        <AnimatePresence>
+          {thinking && (
+            // MUSE réfléchit : trois perles dorées qui respirent.
+            <motion.div
+              key="thinking"
+              className="mt-3 flex w-fit items-center gap-1.5 rounded-3xl rounded-bl-md border border-line bg-surface px-4 py-3"
+              role="status"
+              aria-label="MUSE écrit"
+              style={{ originX: 0, originY: 1 }}
+              initial={{ opacity: 0, scale: reduce ? 1 : 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, transition: { duration: DURATION.tap } }}
+              transition={SPRING.soft}
+            >
+              {[0, 1, 2].map((i) => (
+                <motion.span
+                  key={i}
+                  className="h-2 w-2 rounded-full bg-gold"
+                  animate={reduce ? { opacity: [0.4, 1, 0.4] } : { opacity: [0.35, 1, 0.35], scale: [0.75, 1.1, 0.75] }}
+                  transition={{ duration: 1.4, repeat: Infinity, ease: "easeInOut", delay: i * 0.2 }}
+                />
+              ))}
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {failure && !thinking && (
           <div className="card mt-4 flex items-start gap-3 p-4" role="alert">
@@ -263,6 +331,17 @@ function MuseChat() {
         </div>
         <p className="mt-1.5 px-1 text-xs text-mute">Pour te répondre, ton message passe par Google Gemini. Il est stocké chiffré.</p>
       </form>
+
+      {pearls.map((t) => (
+        <PearlFlight
+          key={t.key}
+          trip={t}
+          onDone={() => {
+            setPearls((p) => p.filter((x) => x.key !== t.key));
+            memIcon.start({ scale: [1, 1.25, 1], transition: { duration: 0.35, ease: "easeOut" } });
+          }}
+        />
+      ))}
 
       <AnimatePresence>
         {confirmDelete && (

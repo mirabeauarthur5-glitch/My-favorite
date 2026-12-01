@@ -66,6 +66,8 @@ export function useSharedHero(
     const to = bg.getBoundingClientRect();
     if (to.width && to.height) {
       bg.style.transformOrigin = "0 0";
+      // Première image posée tout de suite (avant peinture) pour éviter un saut.
+      bg.style.transform = `translate(${o.card.left - to.left}px, ${o.card.top - to.top}px) scale(${o.card.width / to.width}, ${o.card.height / to.height})`;
       animate(
         bg,
         {
@@ -81,8 +83,10 @@ export function useSharedHero(
       const tt = title.getBoundingClientRect();
       const fs = parseFloat(getComputedStyle(title).fontSize) || o.fs;
       title.style.transformOrigin = "0 0";
+      title.style.transform = `translate(${o.title.left - tt.left}px, ${o.title.top - tt.top}px) scale(${o.fs / fs})`;
       animate(title, { x: [o.title.left - tt.left, 0], y: [o.title.top - tt.top, 0], scale: [o.fs / fs, 1] }, t);
     }
+    rest?.forEach((el) => (el.style.opacity = "0"));
     rest?.forEach((el, i) => animate(el, { opacity: [0, 1], y: [8, 0] }, { duration: 0.3, delay: 0.22 + i * 0.05, ease: EASE }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, ready]);

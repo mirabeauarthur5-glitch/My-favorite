@@ -1,28 +1,72 @@
 "use client";
-import { motion } from "framer-motion";
-import { Heart, MoreHorizontal, Sparkles } from "lucide-react";
-import { AudioPlayer, MediaImage } from "@/components/media";
+import { motion, useReducedMotion } from "framer-motion";
+import { MoreHorizontal, Sparkles } from "lucide-react";
+import { AudioPlayer, useAsset } from "@/components/media";
 import { useSession } from "@/components/session";
+import { DURATION, EASE } from "@/lib/motion";
 import { cn } from "@/lib/format";
+import { HeartButton } from "./HeartButton";
+import type { OpenPhoto } from "./PhotoViewer";
 import { dayNum, type Moment } from "./types";
+
+/** Seules les 12 premières cartes tombent en cascade au chargement ; les autres apparaissent d'un fondu. */
+const CASCADE = 12;
+
+/** Photo d'un moment ; elle porte le layoutId qui la relie à la visionneuse. */
+function MomentPhoto({ id, layoutId, onOpen }: { id: string; layoutId: string; onOpen: (p: OpenPhoto) => void }) {
+  const reduce = useReducedMotion();
+  const { asset, url } = useAsset(id);
+  const ratio = asset?.width && asset?.height ? asset.width / asset.height : 4 / 3;
+  return (
+    <motion.button
+      type="button"
+      layoutId={reduce ? undefined : layoutId}
+      onClick={() => url && onOpen({ url, layoutId, ratio })}
+      aria-label="Agrandir la photo"
+      className="block w-full overflow-hidden bg-surface-2"
+      style={{ aspectRatio: String(Math.min(Math.max(ratio, 0.6), 1.8)) }}
+    >
+      {url ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <motion.img layout={!reduce} src={url} alt="" className="h-full w-full object-cover" loading="lazy" />
+      ) : (
+        <span className="skeleton block h-full w-full !rounded-none" aria-hidden />
+      )}
+    </motion.button>
+  );
+}
 
 export function MomentCard({
   m,
   favorite,
   onToggleFavorite,
   onMore,
-  onOpenImage,
+  onOpenPhoto,
+  index = 0,
+  scope = "fil",
 }: {
   m: Moment;
   favorite: boolean;
   onToggleFavorite: () => void;
   onMore: () => void;
-  onOpenImage: (url: string) => void;
+  onOpenPhoto: (p: OpenPhoto) => void;
+  /** Rang d'affichage, pour la cascade d'entrée. */
+  index?: number;
+  /** Contexte (fil ou album) : évite qu'une même photo « saute » d'une vue à l'autre. */
+  scope?: string;
 }) {
   const { nameOf } = useSession();
+  const reduce = useReducedMotion();
+  const cascade = !reduce && index < CASCADE;
   return (
-    <motion.article layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }} className="card relative break-inside-avoid overflow-hidden">
-      {m.kind === "photo" && m.media_id && <MediaImage id={m.media_id} onOpen={onOpenImage} className="!rounded-none" />}
+    <motion.article
+      layout={reduce ? false : "position"}
+      initial={cascade ? { opacity: 0, y: 16, scale: 0.98 } : { opacity: 0 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={cascade ? { duration: DURATION.slow, ease: EASE, delay: index * 0.045 } : { duration: DURATION.fast }}
+      className="card relative break-inside-avoid overflow-hidden"
+    >
+      {m.kind === "photo" && m.media_id && <MomentPhoto id={m.media_id} layoutId={`moment-photo-${scope}-${m.id}`} onOpen={onOpenPhoto} />}
       <div className="p-3.5 pb-1">
         <p className="flex items-center gap-1.5 text-xs uppercase tracking-[0.12em] text-mute">
           {m.kind === "challenge" && <Sparkles className="h-3 w-3 text-forest" aria-hidden />}
@@ -39,15 +83,7 @@ export function MomentCard({
         )}
       </div>
       <div className="flex items-center justify-end">
-        <button
-          type="button"
-          onClick={onToggleFavorite}
-          aria-pressed={favorite}
-          aria-label={favorite ? "Retirer de mes favoris" : "Ajouter à mes favoris"}
-          className={cn("flex h-11 w-11 items-center justify-center rounded-full transition-colors", favorite ? "text-terracotta" : "text-mute hover:text-terracotta")}
-        >
-          <Heart className="h-4 w-4" fill={favorite ? "currentColor" : "none"} />
-        </button>
+        <HeartButton on={favorite} onToggle={onToggleFavorite} />
         <button type="button" onClick={onMore} aria-label="Plus d'actions" className="flex h-11 w-11 items-center justify-center rounded-full text-mute hover:text-ink">
           <MoreHorizontal className="h-4 w-4" />
         </button>

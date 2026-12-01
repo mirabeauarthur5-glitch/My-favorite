@@ -48,7 +48,7 @@ export function MediaImage({ id, className, onOpen, layoutId }: { id: string; cl
       onClick={() => url && onOpen(url)}
       aria-label="Agrandir la photo"
       className={classes}
-      style={{ ...style, borderRadius: 16 }}
+      style={layoutId ? { ...style, borderRadius: 16 } : style}
       transition={SPRING.soft}
     >
       {inner}
@@ -177,6 +177,7 @@ export function Lightbox({ url, onClose, layoutId }: { url: string | null; onClo
   const reduce = useReducedMotion();
   const y = useMotionValue(0);
   const backdrop = useTransform(y, [0, 280], [1, 0.25]);
+  const dragging = useRef(false);
   useEffect(() => {
     if (!url) return;
     y.set(0);
@@ -186,6 +187,7 @@ export function Lightbox({ url, onClose, layoutId }: { url: string | null; onClo
   }, [url, onClose, y]);
 
   function onDragEnd(_: unknown, info: PanInfo) {
+    setTimeout(() => { dragging.current = false; }, 0);
     if (info.offset.y > 110 || info.velocity.y > 700) onClose();
   }
 
@@ -236,7 +238,9 @@ export function Lightbox({ url, onClose, layoutId }: { url: string | null; onClo
             dragConstraints={{ top: 0, bottom: 0 }}
             dragElastic={{ top: 0.15, bottom: 0.9 }}
             dragSnapToOrigin
+            onDragStart={() => { dragging.current = true; }}
             onDragEnd={onDragEnd}
+            onClick={(e) => { if (dragging.current) e.stopPropagation(); }}
             initial={layoutId && !reduce ? undefined : reduce ? { opacity: 0 } : { opacity: 0, scale: 0.92 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={layoutId && !reduce ? undefined : reduce ? { opacity: 0 } : { opacity: 0, scale: 0.92 }}

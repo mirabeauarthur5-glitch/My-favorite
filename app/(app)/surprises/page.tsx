@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Gift, Hourglass, Loader2, Mail, Plus, X, Camera, Mic, Ban, Check, Eye, Pencil, VenetianMask } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useSession } from "@/components/session";
@@ -12,6 +12,12 @@ import { BottomSheet, ErrorRetry, SCRIM } from "@/components/chat/BottomSheet";
 import { uploadMedia, computeWaveform } from "@/lib/media";
 import { cn, countdown, dateTime } from "@/lib/format";
 import type { Surprise } from "@/lib/types";
+import { Item, Stagger } from "@/components/motion";
+import { SwapText } from "@/components/dice/motion";
+import { GiftBox, MiniEnvelope } from "@/components/surprises/Envelope";
+import { EnvelopeReveal, SendOff } from "@/components/surprises/Reveal";
+import { KindPicker } from "@/components/surprises/KindPicker";
+import { DURATION, EASE, pressable } from "@/lib/motion";
 
 const KIND: Record<Surprise["kind"], { label: string; hint: string }> = {
   note: { label: "Petit mot", hint: "Quelques mots, tout de suite" },
@@ -52,6 +58,11 @@ export default function SurprisesPage() {
   const [editing, setEditing] = useState<Surprise | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [, tick] = useState(0);
+  /** La surprise affichée était encore scellée : on joue l'enveloppe. */
+  const [fresh, setFresh] = useState(false);
+  /** Envol de la lettre après un envoi. */
+  const [flying, setFlying] = useState(false);
+  const reduce = useReducedMotion();
 
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(null), 2600); };
 
@@ -86,9 +97,13 @@ export default function SurprisesPage() {
   }, [upcoming, load]);
 
   async function open(s: Surprise) {
+    setFresh(!s.opened_at);
     if (!s.opened_at) {
+      // L'enveloppe apparaît tout de suite ; l'ouverture est enregistrée pendant ce temps.
+      const opening = { ...s, opened_at: new Date().toISOString() };
+      setOpened(opening);
       await supabase.rpc("open_surprise", { p_id: s.id });
-      s = { ...s, opened_at: new Date().toISOString() };
+      s = opening;
       setItems((x) => x.map((i) => (i.id === s.id ? s : i)));
     }
     setOpened(s);
@@ -132,17 +147,25 @@ export default function SurprisesPage() {
         ) : (
           <>
             {upcoming.length > 0 && (
-              <section className="card-hero p-5">
-                <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] opacity-80"><Hourglass className="h-3.5 w-3.5" aria-hidden /> En chemin pour toi</p>
-                <ul className="mt-3 space-y-2">
-                  {upcoming.map((u) => (
-                    <li key={u.id} className="flex items-center justify-between text-sm">
-                      <span>{KIND[u.kind].label}</span>
-                      <span className="opacity-80">{countdown(u.available_at)}</span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
+              <motion.section
+                className="card-hero flex items-center gap-4 p-5"
+                initial={{ opacity: 0, y: reduce ? 0 : 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: DURATION.slow, ease: EASE }}
+              >
+                <div className="shrink-0 pt-1"><GiftBox size={60} /></div>
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] opacity-80"><Hourglass className="h-3.5 w-3.5" aria-hidden /> En chemin pour toi</p>
+                  <ul className="mt-3 space-y-2">
+                    {upcoming.map((u) => (
+                      <li key={u.id} className="flex items-center justify-between gap-3 text-sm">
+                        <span>{KIND[u.kind].label}</span>
+                        <SwapText value={countdown(u.available_at)} className="text-right opacity-80" />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </motion.section>
             )}
 
             <section>
@@ -150,28 +173,32 @@ export default function SurprisesPage() {
               {received.length === 0 ? (
                 <p className="text-sm text-mute">Rien pour l&apos;instant.</p>
               ) : (
-                <div className="grid grid-cols-2 gap-3">
-                  {received.map((s) => (
+                <Stagger className="grid grid-cols-2 gap-3" role="list" step={0.05}>
+                  {received.map((s, i) => {
+                    const Cell = i < 12 ? Item : "div";
+                    return (
+                    <Cell key={s.id} role="listitem">
                     <motion.button
                       type="button"
-                      key={s.id}
-                      whileTap={{ scale: 0.97 }}
+                      {...pressable}
                       onClick={() => open(s)}
                       aria-label={s.opened_at ? `Relire : ${s.title}` : "Ouvrir la surprise"}
                       className={cn(
-                        "relative flex aspect-[4/3] flex-col justify-between overflow-hidden rounded-[1.25rem] border p-4 text-left",
+                        "relative flex aspect-[4/3] w-full flex-col justify-between overflow-hidden rounded-[1.25rem] border p-4 text-left",
                         s.opened_at ? "border-line bg-surface text-ink" : "border-forest bg-forest text-on-forest"
                       )}
                     >
-                      {s.opened_at ? <Mail className="h-5 w-5 text-mute" aria-hidden /> : <Gift className="h-6 w-6" aria-hidden />}
+                      {s.opened_at ? <Mail className="h-5 w-5 text-mute" aria-hidden /> : <MiniEnvelope size={40} float={i < 6} />}
                       <div>
                         <p className={cn("text-xs uppercase tracking-[0.12em]", s.opened_at ? "text-mute" : "opacity-80")}>{KIND[s.kind].label}</p>
                         <p className="mt-1 line-clamp-2 break-words font-serif text-lg leading-tight">{s.opened_at || s.kind !== "surprise" ? s.title : "À ouvrir…"}</p>
                       </div>
-                      {!s.opened_at && <span className="absolute right-3 top-3 h-2 w-2 animate-pulse rounded-full bg-gold-soft" aria-hidden />}
+                      {!s.opened_at && <span className="absolute right-3 top-3 h-2 w-2 rounded-full bg-gold-soft motion-safe:animate-pulse" aria-hidden />}
                     </motion.button>
-                  ))}
-                </div>
+                    </Cell>
+                    );
+                  })}
+                </Stagger>
               )}
             </section>
 
@@ -186,6 +213,7 @@ export default function SurprisesPage() {
                     return (
                       <li key={s.id}>
                         <button type="button" onClick={() => setViewing(s)} className={cn("card flex w-full items-center gap-3 p-4 text-left hover:border-forest/50", s.cancelled_at && "opacity-60")}>
+                          {scheduled && <span className="shrink-0"><GiftBox size={34} /></span>}
                           <div className="min-w-0 flex-1">
                             <p className="flex items-center gap-1.5 text-xs uppercase tracking-[0.12em] text-mute">
                               {KIND[s.kind].label}
@@ -209,7 +237,10 @@ export default function SurprisesPage() {
       </div>
 
       <AnimatePresence>
-        {creating && <CreateSurprise onClose={() => setCreating(false)} onCreated={() => { load(); flash("Surprise envoyée"); }} />}
+        {creating && <CreateSurprise onClose={() => setCreating(false)} onCreated={() => { load(); setFlying(true); }} />}
+      </AnimatePresence>
+      <AnimatePresence>
+        {flying && <SendOff onDone={() => { setFlying(false); flash("Surprise envoyée"); }} />}
       </AnimatePresence>
       <AnimatePresence>
         {viewing && (
@@ -224,8 +255,23 @@ export default function SurprisesPage() {
       <AnimatePresence>
         {editing && <EditSurprise s={editing} onClose={() => setEditing(null)} onSaved={() => { load(); flash("Surprise modifiée"); }} />}
       </AnimatePresence>
-      <AnimatePresence>{opened && <Reveal s={opened} onClose={() => setOpened(null)} />}</AnimatePresence>
-      {toast && <div role="status" className="fixed bottom-28 left-1/2 z-50 -translate-x-1/2 rounded-full border border-line bg-surface px-4 py-2 text-sm text-ink shadow-lg">{toast}</div>}
+      <AnimatePresence>{opened && <Reveal key={opened.id} s={opened} sealed={fresh} onClose={() => setOpened(null)} />}</AnimatePresence>
+      <div role="status" aria-live="polite" className="pointer-events-none fixed bottom-28 left-1/2 z-50 -translate-x-1/2">
+        <AnimatePresence>
+          {toast && (
+            <motion.div
+              key={toast}
+              className="rounded-full border border-line bg-surface px-4 py-2 text-sm text-ink shadow-lg"
+              initial={{ opacity: 0, y: reduce ? 0 : 12, scale: reduce ? 1 : 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: reduce ? 0 : 6 }}
+              transition={{ duration: DURATION.fast, ease: EASE }}
+            >
+              {toast}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
     </div>
   );
 }
@@ -268,7 +314,7 @@ function SentDetail({ s, onClose, onEdit, onCancel }: { s: Surprise; onClose: ()
   );
 }
 
-function Reveal({ s, onClose }: { s: Surprise; onClose: () => void }) {
+function Reveal({ s, sealed, onClose }: { s: Surprise; sealed: boolean; onClose: () => void }) {
   const { nameOf } = useSession();
   const [lightbox, setLightbox] = useState<string | null>(null);
   useEffect(() => {
@@ -279,25 +325,24 @@ function Reveal({ s, onClose }: { s: Surprise; onClose: () => void }) {
   const from = s.anonymous ? anonFrom(s.id) : `de ${nameOf(s.sender_id)}`;
   return (
     <motion.div className={cn("fixed inset-0 z-50 flex items-center justify-center p-5", SCRIM)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
-      <motion.div
-        role="dialog"
-        aria-modal="true"
-        aria-label={s.title}
-        initial={{ scale: 0.9, opacity: 0, y: 12 }}
-        animate={{ scale: 1, opacity: 1, y: 0 }}
-        transition={{ type: "spring", damping: 20, stiffness: 220 }}
-        onClick={(e) => e.stopPropagation()}
-        className="card max-h-[85dvh] w-full max-w-md overflow-y-auto p-7"
-      >
-        <div className="flex items-start justify-between gap-3">
-          <p className="eyebrow">{KIND[s.kind].label} · {from}</p>
-          <button type="button" onClick={onClose} aria-label="Fermer" className="-mr-3 -mt-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-mute hover:text-ink"><X className="h-5 w-5" /></button>
-        </div>
-        <h3 className="mt-3 break-words font-serif text-3xl leading-tight text-ink">{s.title}</h3>
-        {s.body && <p className={cn("mt-4 whitespace-pre-wrap break-words leading-relaxed text-ink", s.kind === "letter" ? "font-serif text-xl" : "text-[15px]")}>{s.body}</p>}
-        {s.media_id && <SurpriseMedia mediaId={s.media_id} onOpen={setLightbox} />}
-        <p className="mt-6 text-right font-serif text-sm italic text-mute">{dateTime(s.available_at)}</p>
-      </motion.div>
+      <div role="dialog" aria-modal="true" aria-label={s.title} className="flex w-full justify-center">
+        <EnvelopeReveal
+          sealed={sealed}
+          hint={s.anonymous ? `Une surprise ${anonFrom(s.id)}.` : "Touche le sceau pour l'ouvrir."}
+          card={
+            <div className="card max-h-[85dvh] w-full overflow-y-auto p-7">
+              <div className="flex items-start justify-between gap-3">
+                <p className="eyebrow">{KIND[s.kind].label} · {from}</p>
+                <button type="button" onClick={onClose} aria-label="Fermer" className="-mr-3 -mt-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-mute hover:text-ink"><X className="h-5 w-5" /></button>
+              </div>
+              <h3 className="mt-3 break-words font-serif text-3xl leading-tight text-ink">{s.title}</h3>
+              {s.body && <p className={cn("mt-4 whitespace-pre-wrap break-words leading-relaxed text-ink", s.kind === "letter" ? "font-serif text-xl" : "text-[15px]")}>{s.body}</p>}
+              {s.media_id && <SurpriseMedia mediaId={s.media_id} onOpen={setLightbox} />}
+              <p className="mt-6 text-right font-serif text-sm italic text-mute">{dateTime(s.available_at)}</p>
+            </div>
+          }
+        />
+      </div>
       <Lightbox url={lightbox} onClose={() => setLightbox(null)} />
     </motion.div>
   );
@@ -380,14 +425,7 @@ function CreateSurprise({ onClose, onCreated }: { onClose: () => void; onCreated
   return (
     <BottomSheet title="Préparer une surprise" onClose={onClose} as="form" onSubmit={send}>
       <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-2" role="group" aria-label="Type">
-          {(Object.keys(KIND) as Surprise["kind"][]).map((k) => (
-            <button type="button" key={k} aria-pressed={kind === k} onClick={() => setKind(k)} className={cn("rounded-2xl border p-3 text-left", kind === k ? "border-forest bg-forest text-on-forest" : "border-line bg-surface")}>
-              <p className={cn("text-sm font-medium", kind !== k && "text-ink")}>{KIND[k].label}</p>
-              <p className={cn("mt-0.5 text-xs", kind === k ? "opacity-80" : "text-mute")}>{KIND[k].hint}</p>
-            </button>
-          ))}
-        </div>
+        <KindPicker kinds={(Object.keys(KIND) as Surprise["kind"][]).map((k) => ({ value: k, ...KIND[k] }))} value={kind} onChange={setKind} />
         <input className="input" aria-label="Titre" placeholder="Titre" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} />
         <textarea aria-label="Message" className={cn("input", kind === "letter" ? "min-h-48 font-serif text-lg" : "min-h-24")} placeholder={kind === "letter" ? "Mon cher favori…" : "Ton message"} value={body} onChange={(e) => setBody(e.target.value)} maxLength={kind === "letter" ? 10000 : 2000} />
         <div className="flex items-center gap-2">

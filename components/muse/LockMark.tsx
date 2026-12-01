@@ -45,7 +45,7 @@ export function LockMark({ open = false, busy = false, shake = 0, size = 88 }: {
           animate={open && !reduce ? { y: -6, rotate: 28 } : { y: 0, rotate: 0 }}
           transition={{ ...SPRING.pop, delay: open ? 0.08 : 0 }}
         />
-        <rect x="10" y="21" width="28" height="21" rx="6" fill="#C49F68" />
+        <rect x="10" y="21" width="28" height="21" rx="6" fill="#BF7164" />
         <circle cx="24" cy="30" r="3" fill="#F8F4E9" />
         <rect x="22.5" y="31" width="3" height="5" rx="1.5" fill="#F8F4E9" />
       </motion.svg>
