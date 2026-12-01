@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { PushToggle } from "@/components/PushToggle";
 import { useRouter } from "next/navigation";
@@ -160,6 +161,7 @@ export default function SettingsPage() {
         <section className="card p-4">
           <p className="eyebrow mb-3">Apparence</p>
           <ThemeToggle />
+          <Link href="/bienvenue" className="mt-4 inline-flex min-h-[44px] items-center text-sm text-forest underline-offset-4 hover:underline">Revoir la présentation</Link>
         </section>
 
         <section className="card divide-y divide-line overflow-hidden">

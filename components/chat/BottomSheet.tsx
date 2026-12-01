@@ -1,6 +1,7 @@
 "use client";
 import { useEffect } from "react";
-import { motion } from "framer-motion";
+import { motion, useDragControls, useReducedMotion } from "framer-motion";
+import { DURATION, SPRING } from "@/lib/motion";
 import Link from "next/link";
 import { X } from "lucide-react";
 import { cn } from "@/lib/format";
@@ -34,13 +35,17 @@ export function BottomSheet({
   }, [onClose]);
 
   const Inner = as === "form" ? motion.form : motion.div;
+  const reduce = useReducedMotion();
+  // Glisser vers le bas depuis la poignée ou le titre pour fermer (le contenu reste défilable).
+  const drag = useDragControls();
+  const startDrag = (e: React.PointerEvent) => { if (!reduce) drag.start(e); };
   return (
     <motion.div
       className={cn("fixed inset-0 z-40 flex items-end justify-center", SCRIM)}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.2 }}
+      transition={{ duration: DURATION.fast }}
       onClick={onClose}
     >
       <Inner
@@ -48,16 +53,26 @@ export function BottomSheet({
         aria-modal="true"
         aria-label={title}
         onSubmit={onSubmit}
-        initial={{ y: 60 }}
-        animate={{ y: 0 }}
-        exit={{ y: 60 }}
-        transition={{ duration: 0.25, ease: "easeOut" }}
+        initial={reduce ? { opacity: 0 } : { y: "100%" }}
+        animate={reduce ? { opacity: 1 } : { y: 0 }}
+        exit={reduce ? { opacity: 0 } : { y: "100%" }}
+        transition={reduce ? { duration: DURATION.fast } : SPRING.soft}
+        drag={reduce ? false : "y"}
+        dragControls={drag}
+        dragListener={false}
+        dragConstraints={{ top: 0, bottom: 0 }}
+        dragElastic={{ top: 0, bottom: 0.6 }}
+        onDragEnd={(_: unknown, info: { offset: { y: number }; velocity: { y: number } }) => {
+          if (info.offset.y > 110 || info.velocity.y > 600) onClose();
+        }}
         onClick={(e: React.MouseEvent) => e.stopPropagation()}
         className={cn("sheet safe-bottom flex max-h-[90dvh] w-full max-w-2xl flex-col", className)}
       >
-        <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-line" aria-hidden />
+        <div onPointerDown={startDrag} className="flex h-5 cursor-grab touch-none items-end justify-center" aria-hidden>
+          <div className="h-1 w-10 rounded-full bg-line" />
+        </div>
         {title && (
-          <div className="flex items-center justify-between px-5 pb-2 pt-3">
+          <div onPointerDown={startDrag} className="flex touch-none items-center justify-between px-5 pb-2 pt-3">
             <h3 className="font-serif text-2xl text-ink">{title}</h3>
             <button type="button" onClick={onClose} aria-label="Fermer" className="-mr-2 flex h-11 w-11 items-center justify-center rounded-full text-mute hover:text-ink">
               <X className="h-5 w-5" />
