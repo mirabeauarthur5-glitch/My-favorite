@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { FileText, Pause, Play, Download, Loader2 } from "lucide-react";
+import { FileText, Pause, Play, Download, Loader2, X } from "lucide-react";
 import { getAsset, signedUrl, formatBytes } from "@/lib/media";
 import { duration as fmtDuration, cn } from "@/lib/format";
 import type { MediaAsset } from "@/lib/types";
@@ -32,6 +32,7 @@ export function MediaImage({ id, className, onOpen }: { id: string; className?: 
     <button
       type="button"
       onClick={() => url && onOpen?.(url)}
+      aria-label="Agrandir la photo"
       className={cn("block overflow-hidden rounded-2xl bg-surface-2", className)}
       style={{ aspectRatio: String(Math.min(Math.max(ratio, 0.6), 1.8)) }}
     >
@@ -39,7 +40,7 @@ export function MediaImage({ id, className, onOpen }: { id: string; className?: 
         // eslint-disable-next-line @next/next/no-img-element
         <img src={url} alt="" className="h-full w-full object-cover" loading="lazy" />
       ) : (
-        <span className="flex h-full w-full items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-mute" /></span>
+        <span className="skeleton block h-full w-full !rounded-none" aria-hidden />
       )}
     </button>
   );
@@ -48,13 +49,13 @@ export function MediaImage({ id, className, onOpen }: { id: string; className?: 
 export function FileChip({ id }: { id: string }) {
   const { asset, url } = useAsset(id);
   return (
-    <a href={url ?? undefined} target="_blank" rel="noreferrer" download={asset?.original_name ?? undefined} className="flex min-w-48 items-center gap-3 rounded-xl bg-black/20 p-3">
-      <FileText className="h-6 w-6 shrink-0 text-forest" />
+    <a href={url ?? undefined} target="_blank" rel="noreferrer" download={asset?.original_name ?? undefined} className="flex min-h-11 min-w-48 items-center gap-3 rounded-xl bg-ink/10 p-3">
+      <FileText className="h-6 w-6 shrink-0 opacity-80" aria-hidden />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm">{asset?.original_name ?? "Fichier"}</span>
-        <span className="text-xs opacity-60">{asset ? formatBytes(asset.size_bytes) : "…"}</span>
+        <span className="text-xs opacity-75">{asset ? formatBytes(asset.size_bytes) : "…"}</span>
       </span>
-      <Download className="h-4 w-4 opacity-70" />
+      <Download className="h-4 w-4 opacity-70" aria-label="Télécharger" />
     </a>
   );
 }
@@ -65,7 +66,7 @@ export function Waveform({ data, progress, light }: { data: number[]; progress: 
       {data.map((v, i) => (
         <span
           key={i}
-          className={cn("w-[3px] rounded-full transition-colors", i / data.length <= progress ? (light ? "bg-paper" : "bg-forest") : light ? "bg-paper/30" : "bg-ink/25")}
+          className={cn("w-[3px] rounded-full transition-colors", i / data.length <= progress ? (light ? "bg-on-forest" : "bg-forest") : light ? "bg-on-forest/35" : "bg-ink/25")}
           style={{ height: `${Math.max(12, v * 100)}%` }}
         />
       ))}
@@ -104,16 +105,16 @@ export function AudioPlayer({ id, light }: { id: string; light?: boolean }) {
 
   return (
     <div className="flex w-60 max-w-full items-center gap-3 py-1">
-      <button type="button" onClick={toggle} disabled={!url} aria-label={playing ? "Pause" : "Lire"} className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-full", light ? "bg-paper text-forest" : "bg-forest text-paper")}>
+      <button type="button" onClick={toggle} disabled={!url} aria-label={playing ? "Pause" : "Lire"} className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-full", light ? "bg-on-forest text-forest" : "bg-forest text-on-forest")}>
         {!url ? <Loader2 className="h-4 w-4 animate-spin" /> : playing ? <Pause className="h-4 w-4" /> : <Play className="ml-0.5 h-4 w-4" />}
       </button>
       <div className="flex flex-1 cursor-pointer flex-col" onClick={seek}>
         <Waveform data={wave} progress={progress} light={light} />
-        <span className="mt-0.5 flex justify-between text-[10px] opacity-70">
+        <span className="mt-0.5 flex justify-between text-xs opacity-75">
           <span>{fmtDuration(playing || progress > 0 ? progress * total : total)}</span>
         </span>
       </div>
-      <button type="button" onClick={cycleRate} className="text-[11px] font-semibold opacity-80">{rate}×</button>
+      <button type="button" onClick={cycleRate} aria-label={`Vitesse de lecture ${rate}×`} className="flex h-11 min-w-9 items-center justify-center text-xs font-semibold opacity-80">{rate}×</button>
       {url && (
         <audio
           ref={ref}
@@ -134,9 +135,29 @@ export function AudioPlayer({ id, light }: { id: string; light?: boolean }) {
 }
 
 export function Lightbox({ url, onClose }: { url: string | null; onClose: () => void }) {
+  useEffect(() => {
+    if (!url) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [url, onClose]);
   if (!url) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 p-4" onClick={onClose} role="dialog" aria-modal>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[color:var(--base-forest-deep)]/95 p-4"
+      onClick={onClose}
+      role="dialog"
+      aria-modal
+      aria-label="Photo"
+    >
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Fermer la photo"
+        className="safe-top absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full text-[color:var(--base-ivory)]"
+      >
+        <X className="h-6 w-6" />
+      </button>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={url} alt="" className="max-h-full max-w-full rounded-lg object-contain" />
     </div>

@@ -52,19 +52,22 @@ export function AudioRecorder({ onDone, maxSeconds = 300 }: { onDone: (blob: Blo
 
   if (!rec) {
     return (
+      <span className="relative inline-flex shrink-0">
       <button type="button" onClick={start} aria-label="Enregistrer un audio" title={error ?? "Audio"} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-mute hover:text-forest">
         <Mic className="h-5 w-5" />
       </button>
+      {error && <span role="status" className="absolute bottom-full right-0 mb-1 whitespace-nowrap rounded-full border border-line bg-surface px-3 py-1 text-xs text-danger shadow">{error}</span>}
+      </span>
     );
   }
   return (
-    <div className="flex flex-1 items-center gap-3 rounded-full border border-forest/50 bg-surface px-3 py-1.5">
-      <button type="button" aria-label="Annuler" onClick={() => { cancelled.current = true; rec.stop(); }} className="text-mute hover:text-danger">
+    <div className="flex flex-1 items-center gap-2 rounded-full border border-forest/50 bg-surface px-1 py-0.5">
+      <button type="button" aria-label="Annuler l'enregistrement" onClick={() => { cancelled.current = true; rec.stop(); }} className="flex h-11 w-11 items-center justify-center text-mute hover:text-danger">
         <Trash2 className="h-5 w-5" />
       </button>
-      <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-danger" />
-      <span className="flex-1 font-mono text-sm">{duration(elapsed * 1000)}</span>
-      <button type="button" aria-label="Envoyer l'audio" onClick={() => rec.stop()} className="flex h-9 w-9 items-center justify-center rounded-full bg-forest text-paper">
+      <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-terracotta" aria-hidden />
+      <span className="flex-1 font-mono text-sm text-ink" aria-live="polite">{duration(elapsed * 1000)}</span>
+      <button type="button" aria-label="Envoyer l'audio" onClick={() => rec.stop()} className="flex h-11 w-11 items-center justify-center rounded-full bg-forest text-on-forest">
         <Send className="h-4 w-4" />
       </button>
     </div>
