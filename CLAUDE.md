@@ -41,6 +41,13 @@ Navigation : 5 onglets (Accueil, Chat, DICE, Moments, Profil) + barre latérale 
 - Analyse d'un message : seulement ses propres messages, avec consentement.
 - Reportés : appel téléphonique, 2FA, code PIN, surprise « Playlist ». Retiré : « Qui peut vous trouver ? ».
 
+## Motion design
+- Kit commun : `lib/motion.ts` (DURATION, EASE, SPRING.{snappy,soft,gentle,pop}, variantes, `pressable`, `haptic()`), `components/motion` (`Stagger`/`Item`, `Confetti`, `LiveMascot`), transition d'écran dans `app/(app)/template.tsx`. Ne pas dupliquer.
+- Confettis réservés à 3 moments : lancer de dés (1re question), défi relevé, surprise révélée.
+- Toujours respecter `useReducedMotion()` (fondus seulement), n'animer que transform/opacity, ≤ 12 éléments en cascade.
+- Première ouverture : `/bienvenue` (clé `localStorage["mf-onboarded"]`), écran de lancement en PWA installée (`components/onboarding`), « Revoir la présentation » dans Réglages.
+- À vérifier sur vrais téléphones : dés 3D et enveloppe (CSS preserve-3d, Safari iOS), zooms photo partagés, fluidité du chat et de Moments sur Android milieu de gamme.
+
 ## Notifications push
 Ligne dans `notifications` → déclencheur `pg_net` → `POST /api/push/dispatch` (en-tête `x-dispatch-secret`) → `push_claim(secret)` réserve les envois (préférences + heures calmes, fuseau Africa/Brazzaville) → web-push. Filet pg_cron chaque minute. Secrets Vault : `push_dispatch_secret`, `push_dispatch_url`. Messages de chat groupés (une notification non lue à la fois). Abonnement : Réglages → « Notifications sur cet appareil » (iPhone : app installée sur l'écran d'accueil).
 
