@@ -104,6 +104,7 @@ export type ExperienceRun = {
   started_by: string;
   reveal_after_both: boolean;
   status: "open" | "done";
+  answers_count: number;
   created_at: string;
   completed_at: string | null;
 };
