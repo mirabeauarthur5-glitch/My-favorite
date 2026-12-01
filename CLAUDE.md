@@ -15,7 +15,7 @@ Plan d'origine : doc « MY FAVORITE — Phase 0 : audit et plan » (artifact cla
 | GitHub | `mirabeauarthur5-glitch/My-favorite` (public !) — ne jamais committer de secret ni d'adresse e-mail en clair |
 | Supabase | projet `my-favorite`, ref `sibywfjosjvonsjveeva`, région eu-west-3 |
 | Vercel | projet `my-favorite` (`prj_11DyFBHDxhcgTMdBfabWpx8D8EyB`, team `team_GAEeABdtExMLCyH2jUvFYZbL`), prod = push sur `main` |
-| E-mails | SMTP Brevo configuré dans Supabase Auth (expéditeur « MY FAVORITE ») |
+| E-mails | **Envoi intégré de Supabase** (2 e-mails/heure, gratuit) depuis le 2026-12-01. Brevo abandonné : un expéditeur @gmail.com est rejeté/spam par Gmail (règle DMARC). Réglages Brevo conservés pour mémoire : hôte `smtp-relay.brevo.com:587`, identifiant `b397af001@smtp-brevo.com` |
 
 Variables Vercel présentes : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `PUSH_DISPATCH_SECRET`, `BREVO_SMTP_KEY` (non utilisée par le code : les e-mails passent par Supabase).
 À ajouter quand disponible : `GEMINI_API_KEY_PRIMARY` (+ `_SECONDARY`, `_TERTIARY`, `GEMINI_MODEL`). `SUPABASE_SERVICE_ROLE_KEY` n'est pas configurée.
@@ -54,6 +54,8 @@ node --test tests/e2e/*.mjs   # après `npx next start -p 3100`
 Conventions git : commits en français, branche de travail `refonte-v2`, prod = `main` (fusion en avance rapide).
 
 ## Reste à faire
+- **Domaine pour les e-mails** : le propriétaire cherche un domaine (gratuit : DigitalPlat `.dpdns.org`, EU.org ; ou ~1–3 € chez Porkbun). Ensuite : DNS sur Cloudflare, Resend (gratuit) avec DKIM/SPF/DMARC, SMTP Resend dans Supabase, expéditeur `bonjour@<domaine>`. Pas de Google (refusé par le propriétaire).
+- Si l'envoi intégré ignore les modèles personnalisés (e-mail en anglais avec seulement un lien), le lien marche quand même : `/auth/confirm` gère `code` et `token_hash`. Peut-être inviter la partenaire dans l'équipe Supabase pour que l'envoi intégré lui parvienne.
 - Ajouter l'e-mail de la partenaire (voir plus haut).
 - Ajouter la clé Gemini sur Vercel.
 - Vérifier sur de vrais téléphones : push iPhone, micro, e-mails (procédures dans le README).
