@@ -28,20 +28,19 @@ export function useAsset(id: string | null) {
 export function MediaImage({ id, className, onOpen }: { id: string; className?: string; onOpen?: (url: string) => void }) {
   const { asset, url } = useAsset(id);
   const ratio = asset?.width && asset?.height ? asset.width / asset.height : 4 / 3;
+  const classes = cn("block overflow-hidden rounded-2xl bg-surface-2", className);
+  const style = { aspectRatio: String(Math.min(Math.max(ratio, 0.6), 1.8)) };
+  const inner = url ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={url} alt="" className="h-full w-full object-cover" loading="lazy" />
+  ) : (
+    <span className="skeleton block h-full w-full !rounded-none" aria-hidden />
+  );
+  // Sans onOpen : simple image, non interactive (utilisable dans un lien).
+  if (!onOpen) return <div className={classes} style={style}>{inner}</div>;
   return (
-    <button
-      type="button"
-      onClick={() => url && onOpen?.(url)}
-      aria-label="Agrandir la photo"
-      className={cn("block overflow-hidden rounded-2xl bg-surface-2", className)}
-      style={{ aspectRatio: String(Math.min(Math.max(ratio, 0.6), 1.8)) }}
-    >
-      {url ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt="" className="h-full w-full object-cover" loading="lazy" />
-      ) : (
-        <span className="skeleton block h-full w-full !rounded-none" aria-hidden />
-      )}
+    <button type="button" onClick={() => url && onOpen(url)} aria-label="Agrandir la photo" className={classes} style={style}>
+      {inner}
     </button>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { PushToggle } from "@/components/PushToggle";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { Download, Loader2, LogOut, Moon, Smartphone, Trash2, UserRound } from "lucide-react";
@@ -173,6 +174,7 @@ export default function SettingsPage() {
             </div>
           ) : prefs ? (
             <>
+              <PushToggle />
               <Toggle on={prefs.messages} onChange={(v) => updatePrefs({ messages: v })} label="Messages" />
               <Toggle on={prefs.challenges} onChange={(v) => updatePrefs({ challenges: v })} label="Défis" />
               <Toggle on={prefs.surprises} onChange={(v) => updatePrefs({ surprises: v })} label="Surprises" />

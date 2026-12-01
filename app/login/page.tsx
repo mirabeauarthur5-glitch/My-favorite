@@ -88,7 +88,7 @@ export default function LoginPage() {
 
           <AnimatePresence mode="wait">
             {step === "email" ? (
-              <motion.form key="email" onSubmit={sendCode} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="card space-y-4 p-6">
+              <motion.form key="email" noValidate onSubmit={sendCode} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="card space-y-4 p-6">
                 <div>
                   <h2 className="font-serif text-2xl text-ink">Bon retour.</h2>
                   <p className="mt-1 text-sm text-mute">Reçois un code de connexion par e-mail.</p>
@@ -96,7 +96,7 @@ export default function LoginPage() {
                 <label className="eyebrow block" htmlFor="email">Adresse e-mail</label>
                 <div className="relative">
                   <Mail className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-mute" aria-hidden />
-                  <input id="email" type="email" inputMode="email" autoComplete="email" autoFocus className="input pl-11" placeholder="toi@exemple.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+                  <input id="email" type="email" inputMode="email" autoComplete="email" autoFocus aria-invalid={error === "invalid_email"} aria-describedby={error ? "login-error" : undefined} className="input pl-11" placeholder="toi@exemple.com" value={email} onChange={(e) => setEmail(e.target.value)} />
                 </div>
                 <button className="btn btn-primary w-full" disabled={busy}>
                   {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <>Recevoir mon code <ArrowRight className="h-4 w-4" /></>}
@@ -143,7 +143,7 @@ export default function LoginPage() {
           </AnimatePresence>
         </div>
 
-        {error && <p role="alert" className="mt-4 text-center text-sm text-danger">{LOGIN_MESSAGES[error]}</p>}
+        {error && <p id="login-error" role="alert" className="mt-4 text-center text-sm text-danger">{LOGIN_MESSAGES[error]}</p>}
         <p className="mt-10 text-center text-sm text-mute">Espace privé — accès réservé à deux personnes.</p>
       </motion.div>
     </main>

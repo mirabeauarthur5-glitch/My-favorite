@@ -4,6 +4,9 @@ export type Profile = {
   avatar_path: string | null;
   show_presence: boolean;
   show_read_receipts: boolean;
+  bio?: string | null;
+  birthday?: string | null;
+  words?: string[] | null;
 };
 
 export type MediaAsset = {
@@ -106,6 +109,7 @@ export type Surprise = {
   cancelled_at: string | null;
   opened_at: string | null;
   created_at: string;
+  anonymous?: boolean;
 };
 
 export const CATEGORY_LABEL: Record<ChallengeCategory, string> = {

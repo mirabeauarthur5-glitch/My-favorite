@@ -11,10 +11,7 @@ import { AudioRecorder } from "@/components/AudioRecorder";
 import { BottomSheet, ErrorRetry, SCRIM } from "@/components/chat/BottomSheet";
 import { uploadMedia, computeWaveform } from "@/lib/media";
 import { cn, countdown, dateTime } from "@/lib/format";
-import type { Surprise as BaseSurprise } from "@/lib/types";
-
-/** `anonymous` est ajouté par la migration 20261201000400_albums_surprises.sql */
-type Surprise = BaseSurprise & { anonymous?: boolean };
+import type { Surprise } from "@/lib/types";
 
 const KIND: Record<Surprise["kind"], { label: string; hint: string }> = {
   note: { label: "Petit mot", hint: "Quelques mots, tout de suite" },

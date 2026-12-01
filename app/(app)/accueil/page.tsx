@@ -17,7 +17,7 @@ function greeting() {
 }
 
 const SHORTCUTS = [
-  { href: "/decouvrir", label: "Découvrir", hint: "21 expériences à deux", icon: Compass },
+  { href: "/decouvrir", label: "Découvrir", hint: "Expériences guidées à deux", icon: Compass },
   { href: "/challenges", label: "Défis", hint: "Petits défis, sans pression", icon: Sparkles },
   { href: "/surprises", label: "Surprises", hint: "Mots doux et messages programmés", icon: Gift },
   { href: "/muse", label: "MUSE", hint: "Ton espace privé", icon: Feather },
@@ -74,7 +74,7 @@ export default function AccueilPage() {
             <div className="flex-1">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold-soft">DICE du jour</p>
               <p className="mt-2 font-serif text-2xl leading-snug">Lancez les dés, une question vous attend.</p>
-              <span className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#F8F4E9] px-4 py-2 text-sm font-medium text-[#2A4137]">
+              <span className="mt-4 inline-flex items-center gap-2 rounded-full bg-paper px-4 py-2 text-sm font-medium text-forest">
                 <Dices className="h-4 w-4" /> Lancer
               </span>
             </div>

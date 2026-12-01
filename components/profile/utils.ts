@@ -1,15 +1,9 @@
 /* Fonctions pures (testées dans tests/profile.test.ts). Aucun import navigateur. */
 
-export type ProfileFull = {
-  id: string;
-  display_name: string;
-  avatar_path: string | null;
-  show_presence: boolean;
-  show_read_receipts: boolean;
-  bio?: string | null;
-  birthday?: string | null;
-  words?: string[] | null;
-};
+import type { Profile } from "@/lib/types";
+
+/** Profil complet (bio, anniversaire, mots) : alias du type partagé. */
+export type ProfileFull = Profile;
 
 export type NicknameStatus = "proposed" | "accepted" | "refused" | "revoked";
 export type Nickname = {

@@ -401,12 +401,12 @@ export default function ChatPage() {
                     className={cn("flex", mine ? "justify-end" : "justify-start", grouped ? "mt-0.5" : "mt-3")}
                   >
                     <div className={cn("flex max-w-[82%] flex-col", mine ? "items-end" : "items-start")}>
-                      <button
-                        type="button"
+                      {/* Bulle : div (elle peut contenir liens, photo, lecteur audio) ; un bouton accessible au clavier ouvre les actions. */}
+                      <div
                         onClick={() => !m.deleted_at && !m.pending && setMenuFor(m)}
                         onContextMenu={(e) => { e.preventDefault(); if (!m.deleted_at && !m.pending) setMenuFor(m); }}
                         className={cn(
-                          "text-left text-[15px] leading-relaxed",
+                          "cursor-pointer text-left text-[15px] leading-relaxed",
                           m.deleted_at
                             ? "rounded-2xl border border-line px-4 py-2 italic text-mute"
                             : bubbleless
@@ -449,7 +449,16 @@ export default function ChatPage() {
                         ) : (
                           <span>{m.body}</span>
                         )}
-                      </button>
+                      </div>
+                      {!m.deleted_at && !m.pending && (
+                        <button
+                          type="button"
+                          onClick={() => setMenuFor(m)}
+                          className="sr-only focus:not-sr-only focus:mt-1 focus:rounded-full focus:border focus:border-line focus:bg-surface focus:px-3 focus:py-1 focus:text-xs focus:text-ink"
+                        >
+                          Actions sur le message
+                        </button>
+                      )}
                       {rx.length > 0 && (
                         <div className={cn("-mt-2 flex gap-0.5 rounded-full border border-line bg-surface px-1.5 py-0.5 text-sm", mine ? "mr-2" : "ml-2")}>
                           {rx.map((r) => <span key={r.user_id}>{r.emoji}</span>)}

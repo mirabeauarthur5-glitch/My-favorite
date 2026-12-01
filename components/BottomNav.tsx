@@ -14,12 +14,24 @@ import { cn } from "@/lib/format";
   `match` liste les routes qui allument l'onglet ; `types` les notifications qu'il regroupe.
 */
 export const NAV_ITEMS = [
-  { href: "/accueil", label: "Accueil", icon: Home, match: ["/accueil", "/challenges", "/surprises", "/decouvrir", "/muse"], types: ["challenge", "surprise"] },
+  { href: "/accueil", label: "Accueil", icon: Home, match: ["/accueil", "/challenges", "/surprises", "/decouvrir", "/muse"], types: ["challenge", "challenge_done", "surprise"] },
   { href: "/chat", label: "Chat", icon: MessageCircle, match: ["/chat"], types: ["message"] },
   { href: "/dice", label: "DICE", icon: Dices, match: ["/dice"], types: ["dice"] },
   { href: "/moments", label: "Moments", icon: Images, match: ["/moments"], types: ["moment"] },
   { href: "/profil", label: "Profil", icon: User, match: ["/profil", "/settings", "/lui", "/surnoms"], types: ["nickname", "encourage"] },
 ] as const;
+
+/** Type de notification → route dont la visite les marque comme lues. */
+const READ_ON_VISIT: Record<string, string> = {
+  message: "/chat",
+  challenge: "/challenges",
+  challenge_done: "/challenges",
+  surprise: "/surprises",
+  moment: "/moments",
+  dice: "/dice",
+  nickname: "/surnoms",
+  encourage: "/lui",
+};
 
 export function BottomNav() {
   const path = usePathname();
@@ -46,18 +58,16 @@ export function BottomNav() {
 
   // Marque comme lues les notifications d'une section quand on la visite.
   useEffect(() => {
-    const section = ["message", "challenge", "surprise", "moment", "dice", "nickname"].find((t) => {
-      const route = { message: "/chat", challenge: "/challenges", surprise: "/surprises", moment: "/moments", dice: "/dice", nickname: "/surnoms" }[t]!;
-      return path.startsWith(route);
-    });
-    if (!section || !unread[section]) return;
+    const types = Object.entries(READ_ON_VISIT).filter(([, route]) => path.startsWith(route)).map(([t]) => t);
+    const pending = types.filter((t) => unread[t]);
+    if (!pending.length) return;
     supabaseBrowser()
       .from("notifications")
       .update({ read_at: new Date().toISOString() })
       .is("read_at", null)
       .eq("user_id", userId)
-      .eq("type", section)
-      .then(() => setUnread((u) => ({ ...u, [section]: 0 })));
+      .in("type", pending)
+      .then(() => setUnread((u) => ({ ...u, ...Object.fromEntries(pending.map((t) => [t, 0])) })));
   }, [path, unread, userId]);
 
   return (
