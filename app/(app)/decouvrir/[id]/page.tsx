@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, Camera, Clock, Loader2, Lock, Mic, RotateCcw, Send, Users, X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useSession } from "@/components/session";
@@ -11,6 +11,8 @@ import { AudioPlayer, MediaImage, useAsset } from "@/components/media";
 import { AudioRecorder } from "@/components/AudioRecorder";
 import { ErrorBox, SkeletonList, Toggle } from "@/components/dice/ui";
 import { uploadMedia, computeWaveform } from "@/lib/media";
+import { DURATION, EASE, SPRING, haptic } from "@/lib/motion";
+import { useSharedHero } from "../shared";
 import { cn, dateTime } from "@/lib/format";
 import {
   EXPERIENCE_ANSWER_MAX,
@@ -34,6 +36,23 @@ export default function ExperiencePage() {
   const [reveal, setReveal] = useState(true);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
+  const reduce = useReducedMotion();
+  const heroRef = useRef<HTMLElement>(null);
+  const heroBg = useRef<HTMLDivElement>(null);
+  const heroTitle = useRef<HTMLHeadingElement>(null);
+  useSharedHero(id, !!exp, reduce, { bg: heroBg, title: heroTitle, section: heroRef });
+
+  // Tampon « Vécue » : seulement quand l'expérience se termine sous nos yeux.
+  const prevRun = useRef<{ id: string; status: string } | null>(null);
+  const [justDone, setJustDone] = useState(false);
+  useEffect(() => {
+    const p = prevRun.current;
+    if (run && p && p.id === run.id && p.status === "open" && run.status === "done") {
+      setJustDone(true);
+      haptic([10, 60, 18]);
+    }
+    prevRun.current = run ? { id: run.id, status: run.status } : null;
+  }, [run]);
 
   const load = useCallback(async () => {
     setError(false);
@@ -113,11 +132,13 @@ export default function ExperiencePage() {
     <div className="h-full overflow-y-auto pb-8">
       {back}
       <div className="space-y-5 px-5">
-        <section>
-          <p className="eyebrow">{EXPERIENCE_CATEGORY_LABEL[exp.category]}</p>
-          <h1 className="mt-1 font-serif text-3xl text-ink">{exp.title}</h1>
-          <p className="mt-2 text-mute">{exp.description}</p>
-          <div className="mt-3 flex flex-wrap gap-2">
+        <section ref={heroRef} className="relative isolate p-5">
+          {/* Fond de carte : il « grandit » depuis la carte touchée dans la grille. */}
+          <div ref={heroBg} aria-hidden className="card absolute inset-0 -z-10" />
+          <p data-hero-rest className="eyebrow">{EXPERIENCE_CATEGORY_LABEL[exp.category]}</p>
+          <h1 ref={heroTitle} className="mt-1 font-serif text-3xl text-ink">{exp.title}</h1>
+          <p data-hero-rest className="mt-2 text-mute">{exp.description}</p>
+          <div data-hero-rest className="mt-3 flex flex-wrap gap-2">
             <span className="chip"><Users className="h-3.5 w-3.5" /> À deux</span>
             <span className="chip"><Clock className="h-3.5 w-3.5" /> {exp.duration_minutes} min</span>
             <span className="chip">{EXPERIENCE_RESPONSE_LABEL[exp.response_type]}</span>
@@ -131,9 +152,10 @@ export default function ExperiencePage() {
         ) : (
           <>
             {done && (
-              <section className="space-y-3" aria-labelledby="exp-last">
-                <h2 id="exp-last" className="eyebrow">Vécue ensemble · {dateTime(done.completed_at ?? done.created_at)}</h2>
-                <p className="font-serif text-lg text-ink">{exp.prompt}</p>
+              <section className="relative space-y-3" aria-labelledby="exp-last">
+                <LivedStamp animate={justDone && !reduce} />
+                <h2 id="exp-last" className="eyebrow pr-20">Vécue ensemble · {dateTime(done.completed_at ?? done.created_at)}</h2>
+                <p className="pr-20 font-serif text-lg text-ink">{exp.prompt}</p>
                 {answers.map((a) => (
                   <AnswerCard key={a.id} answer={a} who={a.user_id === userId ? "Toi" : partnerName} partner={a.user_id !== userId} />
                 ))}
@@ -301,6 +323,32 @@ function RunView({ exp, run, answers, userId, partnerName, onChanged }: { exp: E
           {partnerAnswered ? `${partnerName} a répondu.` : `${partnerName} n'a pas encore répondu. Rien ne presse.`}
         </p>
       ) : null}
+    </div>
+  );
+}
+
+/** Tampon « Vécue. » à l'encre terracotta, qui se pose d'un coup sec quand l'expérience vient d'être vécue. */
+function LivedStamp({ animate }: { animate: boolean }) {
+  return (
+    <div className="pointer-events-none absolute -top-1 right-0" aria-hidden={!animate} role={animate ? "status" : undefined}>
+      {animate && (
+        <motion.span
+          aria-hidden
+          className="absolute inset-0 rounded-full border-2 border-terracotta"
+          initial={{ scale: 0.9, opacity: 0 }}
+          animate={{ scale: [0.9, 1.6], opacity: [0, 0.5, 0] }}
+          transition={{ duration: 0.6, delay: 0.28, ease: EASE }}
+        />
+      )}
+      <motion.div
+        className="grid h-[72px] w-[72px] place-items-center rounded-full border-2 border-double border-terracotta text-terracotta"
+        style={{ borderWidth: 4, rotate: -12 }}
+        initial={animate ? { scale: 2.4, opacity: 0, rotate: -34 } : false}
+        animate={{ scale: 1, opacity: 0.9, rotate: -12 }}
+        transition={animate ? { ...SPRING.pop, opacity: { duration: DURATION.fast } } : undefined}
+      >
+        <span className="font-serif text-lg leading-none">Vécue.</span>
+      </motion.div>
     </div>
   );
 }

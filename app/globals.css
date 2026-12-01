@@ -165,3 +165,21 @@ h1, h2, h3 { letter-spacing: -0.01em; }
 
 /* En mode sombre, un halo ivoire détache la mascotte (vert très foncé) du fond forêt. */
 [data-theme="dark"] .mascot { filter: drop-shadow(0 0 1px rgb(248 244 233 / .7)) drop-shadow(0 0 10px rgb(248 244 233 / .25)); }
+
+/* ---------- Motion (écrans Moments, Défis, MUSE, Profil, Réglages) ---------- */
+
+/* Titre d'écran : légère montée (PageHeader). */
+@keyframes mf-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes mf-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.mf-rise { animation: mf-rise .45s cubic-bezier(.22, 1, .36, 1) both; }
+.mf-rise-delay { animation-delay: .06s; }
+
+/* Changement de thème : fondu de couleurs de 250 ms, posé puis retiré par ThemeToggle. */
+html.mf-theme-fade, html.mf-theme-fade *, html.mf-theme-fade *::before, html.mf-theme-fade *::after {
+  transition: background-color .25s ease, color .25s ease, border-color .25s ease, fill .25s ease, stroke .25s ease !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mf-rise { animation-name: mf-fade; animation-duration: .2s; }
+  html.mf-theme-fade, html.mf-theme-fade * { transition: none !important; }
+}

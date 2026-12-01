@@ -1,13 +1,19 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
+import { useRouter } from "next/navigation";
+import { Fragment, useEffect, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Bell, ChevronRight, Compass, Dices, Gift, Sparkles, Feather } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useSession } from "@/components/session";
-import { Mascot } from "@/components/Mascot";
 import { MediaImage } from "@/components/media";
+import { Item, Stagger } from "@/components/motion";
+import { hasOnboarded } from "@/components/onboarding/storage";
+import { DURATION, EASE, SPRING, fade, pressable, scaleIn, stagger } from "@/lib/motion";
 import type { Moment } from "@/lib/types";
+import { FloatingDice, Shimmer } from "./FloatingDice";
+
+const MotionLink = motion.create(Link);
 
 type DailyChallenge = { id: string; prompt: string; category: string } | null;
 
@@ -25,6 +31,8 @@ const SHORTCUTS = [
 
 export default function AccueilPage() {
   const supabase = supabaseBrowser();
+  const router = useRouter();
+  const reduce = useReducedMotion();
   const { me, partner, userId } = useSession();
   const [daily, setDaily] = useState<DailyChallenge | undefined>(undefined);
   const [moments, setMoments] = useState<Moment[] | null>(null);
@@ -49,40 +57,72 @@ export default function AccueilPage() {
       .then(({ count }) => setUnread(count ?? 0));
   }, [supabase, userId]);
 
+  // Premier lancement sur cet appareil : accueil guidé.
+  useEffect(() => {
+    if (!hasOnboarded()) router.replace("/bienvenue");
+  }, [router]);
+
   const first = (me.display_name || "").split(" ")[0];
+  const title = `${greeting()}${first ? `, ${first}` : ""}.`;
+  const words = title.split(" ");
 
   return (
     <div className="h-full overflow-y-auto pb-8">
       <header className="safe-top flex items-start justify-between px-5 pt-8">
         <div>
           <p className="eyebrow">Notre espace</p>
-          <h1 className="mt-2 font-serif text-4xl leading-tight text-ink">
-            {greeting()}
-            {first ? `, ${first}` : ""}.
+          {/* Salutation mot à mot (lecteurs d'écran : la phrase entière). */}
+          <h1 className="mt-2 font-serif text-4xl leading-tight text-ink" aria-label={title}>
+            {words.map((w, i) => (
+              <Fragment key={`${i}-${w}`}>
+                <motion.span
+                  aria-hidden
+                  className="inline-block"
+                  initial={{ opacity: 0, y: reduce ? 0 : 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.08 + i * 0.09, duration: DURATION.slow, ease: EASE }}
+                >
+                  {w}
+                </motion.span>
+                {i < words.length - 1 ? " " : null}
+              </Fragment>
+            ))}
           </h1>
-          {partner && <p className="mt-1 text-sm text-mute">Avec {partner.display_name || "ton favori"}.</p>}
+          {partner && (
+            <motion.p className="mt-1 text-sm text-mute" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.12 + words.length * 0.09, duration: DURATION.base }}>
+              Avec {partner.display_name || "ton favori"}.
+            </motion.p>
+          )}
         </div>
-        <Link href="/profil#notifications" aria-label={unread ? `Notifications, ${unread} non lues` : "Notifications"} className="relative grid h-11 w-11 place-items-center rounded-full border border-line bg-surface">
+        <MotionLink {...pressable} href="/profil#notifications" aria-label={unread ? `Notifications, ${unread} non lues` : "Notifications"} className="relative grid h-11 w-11 place-items-center rounded-full border border-line bg-surface">
           <Bell className="h-5 w-5 text-ink" />
-          {unread > 0 && <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full border-2 border-surface bg-terracotta" />}
-        </Link>
+          <AnimatePresence>
+            {unread > 0 && (
+              <motion.span key="badge" className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full border-2 border-surface bg-terracotta" initial={{ scale: reduce ? 1 : 0, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0, opacity: 0 }} transition={SPRING.pop}>
+                {/* une seule onde, au moment où le badge apparaît */}
+                {!reduce && <motion.span aria-hidden className="absolute -inset-0.5 rounded-full bg-terracotta" initial={{ scale: 1, opacity: 0.55 }} animate={{ scale: 2.8, opacity: 0 }} transition={{ delay: 0.25, duration: 0.9, ease: EASE }} />}
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </MotionLink>
       </header>
 
-      <div className="mt-6 space-y-4 px-5">
-        <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
-          <Link href="/dice" className="card-hero flex items-center gap-4 p-5">
-            <div className="flex-1">
+      <Stagger step={0.07} delay={0.15} className="mt-6 space-y-4 px-5">
+        <Item>
+          <MotionLink href="/dice" whileTap={{ scale: 0.985 }} transition={SPRING.snappy} className="card-hero relative flex items-center gap-4 overflow-hidden p-5">
+            <Shimmer />
+            <div className="relative flex-1">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold-soft">DICE du jour</p>
               <p className="mt-2 font-serif text-2xl leading-snug">Lancez les dés, une question vous attend.</p>
               <span className="mt-4 inline-flex items-center gap-2 rounded-full bg-paper px-4 py-2 text-sm font-medium text-forest">
                 <Dices className="h-4 w-4" /> Lancer
               </span>
             </div>
-            <Mascot size={92} mood="happy" />
-          </Link>
-        </motion.div>
+            <FloatingDice />
+          </MotionLink>
+        </Item>
 
-        <section className="card p-5" aria-labelledby="defi-jour">
+        <Item className="card p-5" role="region" aria-labelledby="defi-jour">
           <div className="flex items-center justify-between">
             <h2 id="defi-jour" className="eyebrow">Défi du jour</h2>
             <Link href="/challenges" className="text-sm text-forest underline-offset-4 hover:underline">Tous les défis</Link>
@@ -90,26 +130,30 @@ export default function AccueilPage() {
           {daily === undefined ? (
             <div className="mt-3 space-y-2"><div className="skeleton h-5 w-4/5" /><div className="skeleton h-5 w-3/5" /></div>
           ) : daily ? (
-            <>
+            <motion.div variants={fade} initial="hidden" animate="show">
               <p className="mt-3 font-serif text-xl leading-snug text-ink">{daily.prompt}</p>
               <Link href={`/challenges?template=${daily.id}`} className="btn btn-primary mt-4">Proposer ce défi</Link>
-            </>
+            </motion.div>
           ) : (
             <p className="mt-3 text-sm text-mute">Aucun défi aujourd&apos;hui. Vous pouvez en choisir un dans la bibliothèque.</p>
           )}
-        </section>
+        </Item>
 
-        <nav aria-label="Raccourcis" className="grid grid-cols-2 gap-3">
-          {SHORTCUTS.map(({ href, label, hint, icon: Icon }) => (
-            <Link key={href} href={href} className="card flex flex-col gap-2 p-4 transition-transform active:scale-[.98]">
-              <span className="grid h-10 w-10 place-items-center rounded-full bg-surface-2 text-forest"><Icon className="h-5 w-5" /></span>
-              <span className="font-medium text-ink">{label}</span>
-              <span className="text-sm leading-snug text-mute">{hint}</span>
-            </Link>
-          ))}
-        </nav>
+        <Item>
+          <nav aria-label="Raccourcis" className="grid grid-cols-2 gap-3">
+            {SHORTCUTS.map(({ href, label, hint, icon: Icon }) => (
+              <MotionLink key={href} href={href} whileTap={{ scale: 0.96 }} transition={SPRING.snappy} className="card group flex flex-col gap-2 p-4">
+                <motion.span className="grid h-10 w-10 place-items-center rounded-full bg-surface-2 text-forest" whileTap={reduce ? undefined : { rotate: -8, scale: 1.08 }} transition={SPRING.pop}>
+                  <Icon className="h-5 w-5" />
+                </motion.span>
+                <span className="font-medium text-ink">{label}</span>
+                <span className="text-sm leading-snug text-mute">{hint}</span>
+              </MotionLink>
+            ))}
+          </nav>
+        </Item>
 
-        <section aria-labelledby="derniers-moments">
+        <Item role="region" aria-labelledby="derniers-moments">
           <div className="mb-3 mt-2 flex items-center justify-between">
             <h2 id="derniers-moments" className="font-serif text-2xl text-ink">Derniers Moments</h2>
             <Link href="/moments" className="flex items-center text-sm text-forest">Voir tout <ChevronRight className="h-4 w-4" /></Link>
@@ -119,9 +163,9 @@ export default function AccueilPage() {
           ) : moments.length === 0 ? (
             <div className="card p-5 text-sm text-mute">Vos souvenirs apparaîtront ici. Ajoutez une photo, un audio ou quelques mots depuis Moments.</div>
           ) : (
-            <div className="grid grid-cols-2 gap-3">
+            <motion.div className="grid grid-cols-2 gap-3" variants={stagger(0.08, 0.05)} initial="hidden" animate="show">
               {moments.map((m) => (
-                <Link key={m.id} href="/moments" className="card overflow-hidden">
+                <MotionLink key={m.id} href="/moments" variants={reduce ? fade : scaleIn} whileTap={{ scale: 0.97 }} className="card overflow-hidden">
                   {m.kind === "photo" && m.media_id ? (
                     <MediaImage id={m.media_id} className="aspect-square w-full object-cover" />
                   ) : (
@@ -129,12 +173,12 @@ export default function AccueilPage() {
                       <p className="line-clamp-4 font-serif text-lg leading-snug text-ink">{m.title || m.body || "Un moment"}</p>
                     </div>
                   )}
-                </Link>
+                </MotionLink>
               ))}
-            </div>
+            </motion.div>
           )}
-        </section>
-      </div>
+        </Item>
+      </Stagger>
     </div>
   );
 }

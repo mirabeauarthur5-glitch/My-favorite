@@ -1,11 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
-import { ArrowRight, Loader2, Mail } from "lucide-react";
+import { motion, AnimatePresence, useAnimationControls, useReducedMotion } from "framer-motion";
+import { ArrowRight, Check, Loader2, Mail } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { Monogram } from "@/components/Monogram";
-import { Mascot } from "@/components/Mascot";
+import { LiveMascot } from "@/components/motion";
+import { LaunchSplash } from "@/components/onboarding/LaunchSplash";
+import { DURATION, EASE, SPRING, haptic } from "@/lib/motion";
 import { LOGIN_MESSAGES, OTP_RESEND_S, OTP_VALIDITY_S, classifyAuthError, mmss, type LoginError } from "@/components/profile/utils";
 
 export default function LoginPage() {
@@ -17,6 +19,16 @@ export default function LoginPage() {
   const [error, setError] = useState<LoginError | null>(null);
   const [sentAt, setSentAt] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  // Mouvement uniquement : secousse sur erreur, éclat de réussite avant la redirection.
+  const reduce = useReducedMotion();
+  const shake = useAnimationControls();
+  const [success, setSuccess] = useState(false);
+
+  useEffect(() => {
+    if (!error || error === "expired") return;
+    haptic([20, 40, 20]);
+    if (!reduce) shake.start({ x: [0, -10, 9, -6, 4, 0], transition: { duration: 0.38, ease: "easeOut" } });
+  }, [error, reduce, shake]);
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("e") === "lien") setError("expired");
@@ -70,87 +82,132 @@ export default function LoginPage() {
       const kind = classifyAuthError(err.message, err.status);
       return setError(kind === "not_authorized" ? "wrong_code" : kind);
     }
+    // Petit éclat de réussite (< 600 ms) avant d'entrer.
+    setSuccess(true);
+    haptic(15);
+    if (!reduce) await new Promise((r) => setTimeout(r, 420));
     router.replace("/accueil");
     router.refresh();
   }
 
   return (
     <main className="relative z-10 mx-auto flex min-h-dvh max-w-md flex-col justify-center bg-paper px-6 py-12">
-      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
+      <LaunchSplash />
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: DURATION.slow, ease: EASE }}>
         <div className="mb-16 flex flex-col items-center text-center">
-          <Monogram size={64} />
-          <h1 className="mt-5 font-serif text-3xl tracking-[0.14em] text-ink">MY FAVORITE</h1>
-          <p className="mt-2 font-serif text-lg italic text-mute">Some connections deserve their own space.</p>
+          <motion.div initial={reduce ? false : { scale: 0.6, rotate: -20, opacity: 0 }} animate={{ scale: 1, rotate: 0, opacity: 1 }} transition={SPRING.gentle}>
+            <Monogram size={64} />
+          </motion.div>
+          <motion.h1 className="mt-5 font-serif text-3xl tracking-[0.14em] text-ink" initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.12, duration: DURATION.story, ease: EASE }}>
+            MY FAVORITE
+          </motion.h1>
+          <motion.p className="mt-2 font-serif text-lg italic text-mute" initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.35, duration: DURATION.slow }}>
+            Some connections deserve their own space.
+          </motion.p>
         </div>
 
-        <div className="relative">
-          <div className="pointer-events-none absolute -top-14 right-4">
-            <Mascot size={72} mood={error === "wrong_code" || error === "expired" ? "sad" : step === "code" ? "happy" : "curious"} />
-          </div>
+        <motion.div className="relative" initial={reduce ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25, ...SPRING.soft }}>
+          <motion.div className="pointer-events-none absolute -top-14 right-4 z-10" initial={reduce ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5, ...SPRING.soft }}>
+            <LiveMascot
+              key={success ? "ok" : step}
+              size={72}
+              wave={success || step === "code"}
+              mood={success ? "happy" : error === "wrong_code" || error === "expired" ? "sad" : step === "code" ? "happy" : "curious"}
+            />
+          </motion.div>
 
-          <AnimatePresence mode="wait">
-            {step === "email" ? (
-              <motion.form key="email" noValidate onSubmit={sendCode} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="card space-y-4 p-6">
-                <div>
-                  <h2 className="font-serif text-2xl text-ink">Bon retour.</h2>
-                  <p className="mt-1 text-sm text-mute">Reçois un code de connexion par e-mail.</p>
-                </div>
-                <label className="eyebrow block" htmlFor="email">Adresse e-mail</label>
-                <div className="relative">
-                  <Mail className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-mute" aria-hidden />
-                  <input id="email" type="email" inputMode="email" autoComplete="email" autoFocus aria-invalid={error === "invalid_email"} aria-describedby={error ? "login-error" : undefined} className="input pl-11" placeholder="toi@exemple.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-                </div>
-                <button className="btn btn-primary w-full" disabled={busy}>
-                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <>Recevoir mon code <ArrowRight className="h-4 w-4" /></>}
-                </button>
-              </motion.form>
-            ) : (
-              <motion.form key="code" onSubmit={verify} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="card space-y-4 p-6">
-                <div>
-                  <h2 className="font-serif text-2xl text-ink">Vérifie tes e-mails.</h2>
-                  <p className="mt-1 text-sm text-mute">
-                    Si <span className="text-ink">{email}</span> fait partie de cet espace, un code à 6 chiffres vient d&apos;y être envoyé. Tu peux aussi toucher le lien de l&apos;e-mail.
+          <motion.div animate={shake}>
+            <AnimatePresence mode="wait">
+              {step === "email" ? (
+                <motion.form key="email" noValidate onSubmit={sendCode} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="card space-y-4 p-6">
+                  <div>
+                    <h2 className="font-serif text-2xl text-ink">Bon retour.</h2>
+                    <p className="mt-1 text-sm text-mute">Reçois un code de connexion par e-mail.</p>
+                  </div>
+                  <label className="eyebrow block" htmlFor="email">Adresse e-mail</label>
+                  <div className="relative">
+                    <Mail className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-mute" aria-hidden />
+                    <input id="email" type="email" inputMode="email" autoComplete="email" autoFocus aria-invalid={error === "invalid_email"} aria-describedby={error ? "login-error" : undefined} className="input pl-11" placeholder="toi@exemple.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+                  </div>
+                  <button className="btn btn-primary w-full" disabled={busy}>
+                    {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <>Recevoir mon code <ArrowRight className="h-4 w-4" /></>}
+                  </button>
+                </motion.form>
+              ) : (
+                <motion.form key="code" onSubmit={verify} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="card space-y-4 p-6">
+                  <div>
+                    <h2 className="font-serif text-2xl text-ink">Vérifie tes e-mails.</h2>
+                    <p className="mt-1 text-sm text-mute">
+                      Si <span className="text-ink">{email}</span> fait partie de cet espace, un code à 6 chiffres vient d&apos;y être envoyé. Tu peux aussi toucher le lien de l&apos;e-mail.
+                    </p>
+                  </div>
+                  <label htmlFor="code" className="sr-only">Code reçu</label>
+                  <input
+                    id="code"
+                    name="code"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    autoFocus
+                    maxLength={6}
+                    pattern="[0-9]{6}"
+                    aria-invalid={error === "wrong_code"}
+                    className="input text-center font-mono text-2xl tracking-[0.5em]"
+                    placeholder="••••••"
+                    value={code}
+                    onChange={(e) => {
+                      const v = e.target.value.replace(/\D/g, "").slice(0, 6);
+                      setCode(v);
+                      // Envoi automatique dès le 6e chiffre (saisi ou collé depuis le clavier).
+                      if (v.length === 6 && !busy) setTimeout(() => e.target.form?.requestSubmit(), 0);
+                    }}
+                  />
+                  <p className={`text-center text-sm ${left === 0 ? "text-danger" : "text-mute"}`} aria-live="polite">
+                    {left > 0 ? <>Code valable encore <span className="font-mono text-ink">{mmss(left)}</span></> : "Ce code a expiré."}
                   </p>
-                </div>
-                <label htmlFor="code" className="sr-only">Code reçu</label>
-                <input
-                  id="code"
-                  name="code"
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  autoFocus
-                  maxLength={6}
-                  pattern="[0-9]{6}"
-                  aria-invalid={error === "wrong_code"}
-                  className="input text-center font-mono text-2xl tracking-[0.5em]"
-                  placeholder="••••••"
-                  value={code}
-                  onChange={(e) => {
-                    const v = e.target.value.replace(/\D/g, "").slice(0, 6);
-                    setCode(v);
-                    // Envoi automatique dès le 6e chiffre (saisi ou collé depuis le clavier).
-                    if (v.length === 6 && !busy) setTimeout(() => e.target.form?.requestSubmit(), 0);
-                  }}
-                />
-                <p className={`text-center text-sm ${left === 0 ? "text-danger" : "text-mute"}`} aria-live="polite">
-                  {left > 0 ? <>Code valable encore <span className="font-mono text-ink">{mmss(left)}</span></> : "Ce code a expiré."}
-                </p>
-                <button className="btn btn-primary w-full" disabled={busy || left === 0}>
-                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Entrer"}
-                </button>
-                <div className="flex justify-between text-sm text-mute">
-                  <button type="button" onClick={() => { setStep("email"); setCode(""); setError(null); setSentAt(null); }} className="min-h-[44px] hover:text-ink">
-                    Changer d&apos;adresse
+                  <button className="btn btn-primary w-full" disabled={busy || left === 0}>
+                    {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Entrer"}
                   </button>
-                  <button type="button" onClick={() => sendCode()} disabled={busy || resendIn > 0} className="min-h-[44px] hover:text-ink disabled:opacity-50">
-                    {resendIn > 0 ? `Renvoyer (${resendIn} s)` : "Renvoyer le code"}
-                  </button>
+                  <div className="flex justify-between text-sm text-mute">
+                    <button type="button" onClick={() => { setStep("email"); setCode(""); setError(null); setSentAt(null); }} className="min-h-[44px] hover:text-ink">
+                      Changer d&apos;adresse
+                    </button>
+                    <button type="button" onClick={() => sendCode()} disabled={busy || resendIn > 0} className="min-h-[44px] hover:text-ink disabled:opacity-50">
+                      {resendIn > 0 ? `Renvoyer (${resendIn} s)` : "Renvoyer le code"}
+                    </button>
+                  </div>
+                </motion.form>
+              )}
+            </AnimatePresence>
+          </motion.div>
+
+          {/* Éclat de réussite : coche + petites étincelles. */}
+          <AnimatePresence>
+            {success && (
+              <motion.div className="absolute inset-0 z-20 grid place-items-center rounded-[var(--radius-card)] bg-surface/85" role="status" aria-live="polite" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: DURATION.fast }}>
+                <span className="sr-only">Connexion réussie.</span>
+                <div className="relative grid place-items-center" aria-hidden>
+                  {!reduce &&
+                    Array.from({ length: 10 }, (_, i) => {
+                      const a = (i / 10) * Math.PI * 2;
+                      return (
+                        <motion.span
+                          key={i}
+                          className={`absolute block h-2 w-2 rounded-full ${i % 3 === 0 ? "bg-terracotta" : i % 3 === 1 ? "bg-gold" : "bg-sage"}`}
+                          initial={{ x: 0, y: 0, scale: 0, opacity: 1 }}
+                          animate={{ x: Math.cos(a) * 54, y: Math.sin(a) * 54, scale: [0, 1, 0.4], opacity: [1, 1, 0] }}
+                          transition={{ delay: 0.08, duration: 0.45, ease: EASE }}
+                        />
+                      );
+                    })}
+                  <motion.span className="grid h-16 w-16 place-items-center rounded-full bg-forest text-on-forest" initial={{ scale: reduce ? 1 : 0 }} animate={{ scale: 1 }} transition={SPRING.pop}>
+                    <Check className="h-8 w-8" strokeWidth={2.6} />
+                  </motion.span>
                 </div>
-              </motion.form>
+              </motion.div>
             )}
           </AnimatePresence>
-        </div>
+        </motion.div>
 
         {error && <p id="login-error" role="alert" className="mt-4 text-center text-sm text-danger">{LOGIN_MESSAGES[error]}</p>}
         <p className="mt-10 text-center text-sm text-mute">Espace privé — accès réservé à deux personnes.</p>

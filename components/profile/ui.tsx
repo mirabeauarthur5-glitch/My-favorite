@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ChevronRight, RotateCcw } from "lucide-react";
 import { Mascot } from "@/components/Mascot";
 import { cn } from "@/lib/format";
+import { SwitchTrack } from "./motion";
 
 export function Row({ href, icon, label, hint, onClick, danger }: { href?: string; icon: React.ReactNode; label: string; hint?: string; onClick?: () => void; danger?: boolean }) {
   const inner = (
@@ -40,9 +41,7 @@ export function Toggle({ on, onChange, label, hint, disabled }: { on: boolean; o
         <span className="block text-sm text-ink">{label}</span>
         {hint && <span className="text-xs text-mute">{hint}</span>}
       </span>
-      <span className={cn("relative h-6 w-11 shrink-0 rounded-full transition-colors", on ? "bg-forest" : "bg-line")}>
-        <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-all", on ? "left-[22px]" : "left-0.5")} />
-      </span>
+      <SwitchTrack on={on} />
     </button>
   );
 }

@@ -1,6 +1,9 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { HandHeart, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "framer-motion";
+import { ChevronDown, HandHeart, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { SPRING, haptic } from "@/lib/motion";
+import { HeartBurst } from "@/components/profile/motion";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useSession } from "@/components/session";
 import { EmptyState } from "@/components/Mascot";
@@ -17,6 +20,9 @@ const SECTIONS: { key: AboutSectionKey; title: string; hint: string; single?: bo
 ];
 
 type Draft = { id?: string; section: AboutSectionKey; title: string; body: string };
+
+/** Au-delà de cette longueur, le texte d'une carte se replie (toucher « Lire la suite » pour l'ouvrir). */
+const FOLD_AT = 180;
 
 function Editor({ draft, single, titleOnly, placeholder, onCancel, onSaved }: { draft: Draft; single?: boolean; titleOnly?: boolean; placeholder: string; onCancel: () => void; onSaved: () => void }) {
   const [title, setTitle] = useState(draft.title);
@@ -63,6 +69,10 @@ export default function LuiPage() {
   const [error, setError] = useState(false);
   const [editing, setEditing] = useState<Draft | null>(null);
   const [cheered, setCheered] = useState<Record<string, "busy" | "done">>({});
+  const [bursts, setBursts] = useState<Record<string, number>>({});
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const reduce = useReducedMotion();
+  const layout = !reduce;
 
   const isCreator = !!creatorId && creatorId === userId;
   const creator = creatorId ? byId(creatorId) : null;
@@ -102,7 +112,19 @@ export default function LuiPage() {
       else n[id] = "done";
       return n;
     });
+    if (!e) {
+      setBursts((b) => ({ ...b, [id]: (b[id] ?? 0) + 1 }));
+      haptic(12);
+    }
   }
+
+  const toggleOpen = (id: string) =>
+    setOpen((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
 
   const title = `Parlons de ${name}.`;
   const loading = creatorId === undefined || (creatorId && (items === null || profLoading) && !error);
@@ -142,18 +164,57 @@ export default function LuiPage() {
                     </button>
                   )}
                 </div>
+                <LayoutGroup id={`lui-${s.key}`}>
                 <ul className="space-y-2">
-                  {list.map((i) =>
-                    editing?.id === i.id ? (
-                      <li key={i.id}>
-                        <Editor draft={editing} single={s.single} titleOnly={s.titleOnly} placeholder={s.placeholder} onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />
-                      </li>
-                    ) : (
-                      <li key={i.id} id={i.id} className={s.single ? "card-hero p-5" : "card p-4"}>
-                        {i.title && <p className={s.single ? "font-serif text-lg" : "text-sm font-medium text-ink"}>{i.title}</p>}
-                        {i.body && <p className={`whitespace-pre-line text-sm ${s.single ? "" : "mt-1 text-mute"}`}>{i.body}</p>}
+                  <AnimatePresence initial={false}>
+                  {list.map((i) => {
+                    if (editing?.id === i.id) {
+                      return (
+                        <motion.li key={`edit-${i.id}`} layout={layout} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={SPRING.soft}>
+                          <Editor draft={editing} single={s.single} titleOnly={s.titleOnly} placeholder={s.placeholder} onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />
+                        </motion.li>
+                      );
+                    }
+                    const foldable = !s.single && (i.body ?? "").length > FOLD_AT;
+                    const isOpen = open.has(i.id);
+                    return (
+                      <motion.li
+                        key={i.id}
+                        id={i.id}
+                        layout={layout}
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0, scale: reduce ? 1 : 0.97 }}
+                        transition={SPRING.soft}
+                        className={s.single ? "card-hero p-5" : "card p-4"}
+                      >
+                        {i.title && <motion.p layout={layout ? "position" : false} className={s.single ? "font-serif text-lg" : "text-sm font-medium text-ink"}>{i.title}</motion.p>}
+                        {i.body && (
+                          <motion.p
+                            layout={layout ? "position" : false}
+                            id={`body-${i.id}`}
+                            className={`whitespace-pre-line text-sm ${s.single ? "" : "mt-1 text-mute"} ${foldable && !isOpen ? "line-clamp-3" : ""}`}
+                          >
+                            {i.body}
+                          </motion.p>
+                        )}
+                        {foldable && (
+                          <motion.button
+                            layout={layout ? "position" : false}
+                            type="button"
+                            aria-expanded={isOpen}
+                            aria-controls={`body-${i.id}`}
+                            onClick={() => toggleOpen(i.id)}
+                            className="mt-1 inline-flex min-h-[44px] items-center gap-1 text-sm text-forest"
+                          >
+                            {isOpen ? "Réduire" : "Lire la suite"}
+                            <motion.span aria-hidden className="inline-flex" animate={{ rotate: isOpen ? 180 : 0 }} transition={SPRING.snappy}>
+                              <ChevronDown className="h-4 w-4" />
+                            </motion.span>
+                          </motion.button>
+                        )}
                         {(isCreator || s.key === "projets") && (
-                          <div className="mt-2 flex justify-end gap-1">
+                          <motion.div layout={layout ? "position" : false} className="mt-2 flex justify-end gap-1">
                             {isCreator ? (
                               <>
                                 <button className="flex h-11 w-11 items-center justify-center rounded-full opacity-80 hover:opacity-100" aria-label="Modifier" onClick={() => setEditing({ id: i.id, section: i.section, title: i.title, body: i.body })}>
@@ -164,23 +225,33 @@ export default function LuiPage() {
                                 </button>
                               </>
                             ) : (
-                              <button className="btn btn-ghost" disabled={!!cheered[i.id]} onClick={() => encourage(i.id)}>
+                              <motion.button
+                                className="btn btn-ghost relative"
+                                disabled={!!cheered[i.id]}
+                                onClick={() => encourage(i.id)}
+                                whileTap={reduce ? undefined : { scale: 0.94 }}
+                                transition={SPRING.snappy}
+                              >
                                 {cheered[i.id] === "busy" ? <Loader2 className="h-4 w-4 animate-spin" /> : <HandHeart className="h-4 w-4" />}
-                                {cheered[i.id] === "done" ? "Encouragé" : "Encourager"}
-                              </button>
+                                <span aria-live="polite">{cheered[i.id] === "done" ? "Encouragé" : "Encourager"}</span>
+                                {/* Petite gerbe de cœurs quand l'encouragement est parti. */}
+                                <HeartBurst fire={bursts[i.id] ?? 0} />
+                              </motion.button>
                             )}
-                          </div>
+                          </motion.div>
                         )}
-                      </li>
-                    )
-                  )}
+                      </motion.li>
+                    );
+                  })}
                   {editing && !editing.id && editing.section === s.key && (
-                    <li>
+                    <motion.li key="new" layout={layout} initial={{ opacity: 0, y: reduce ? 0 : 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={SPRING.soft}>
                       <Editor draft={editing} single={s.single} titleOnly={s.titleOnly} placeholder={s.placeholder} onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />
-                    </li>
+                    </motion.li>
                   )}
-                  {isCreator && list.length === 0 && editing?.section !== s.key && <li className="text-sm text-mute">Rien pour l&apos;instant.</li>}
+                  {isCreator && list.length === 0 && editing?.section !== s.key && <motion.li key="empty" layout={layout} className="text-sm text-mute">Rien pour l&apos;instant.</motion.li>}
+                  </AnimatePresence>
                 </ul>
+                </LayoutGroup>
               </section>
             );
           })}

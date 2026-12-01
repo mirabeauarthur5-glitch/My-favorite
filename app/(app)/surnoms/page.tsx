@@ -1,6 +1,9 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Check, Loader2, Send, Undo2, X } from "lucide-react";
+import { SPRING } from "@/lib/motion";
+import { HeartBurst, TypeIn } from "@/components/profile/motion";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useSession } from "@/components/session";
 import { PageHeader } from "@/components/PageHeader";
@@ -11,10 +14,13 @@ import { dateLong } from "@/lib/format";
 
 const SUGGESTIONS = ["Mon cœur", "Mon soleil", "Ma pépite", "Mon trésor", "Mon étoile", "Mon favori"];
 
-function Label({ n, tone }: { n: Nickname; tone?: "active" | "former" | "pending" }) {
+function Label({ n, tone, typeIn }: { n: Nickname; tone?: "active" | "former" | "pending"; typeIn?: boolean }) {
   return (
     <span className="min-w-0 flex-1">
-      <span className={`block font-serif text-lg ${tone === "active" ? "" : "text-ink"}`}>« {n.label} »</span>
+      <span className={`block font-serif text-lg ${tone === "active" ? "" : "text-ink"}`}>
+        {/* Surnom tout juste accepté : il s'écrit lettre par lettre, puis un cœur éclot. */}
+        {typeIn ? <TypeIn text={`« ${n.label} »`} play /> : <>« {n.label} »</>}
+      </span>
       <span className={`text-xs ${tone === "active" ? "opacity-80" : "text-mute"}`}>
         {tone === "pending" ? `Proposé le ${dateLong(n.created_at)}` : `Depuis le ${dateLong(n.decided_at ?? n.created_at)}`}
       </span>
@@ -30,6 +36,9 @@ export default function SurnomsPage() {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [justAccepted, setJustAccepted] = useState<string | null>(null);
+  const [cheer, setCheer] = useState(0);
+  const reduce = useReducedMotion();
 
   const load = useCallback(async () => {
     setError(false);
@@ -67,6 +76,10 @@ export default function SurnomsPage() {
     const { error: err } = await supabaseBrowser().rpc("nickname_action", { p_id: id, p_action: action });
     setBusy(null);
     if (err) setMsg("Action impossible. Réessaie.");
+    else if (action === "accept") {
+      setJustAccepted(id);
+      setCheer((c) => c + 1);
+    }
     load();
   }
 
@@ -90,8 +103,17 @@ export default function SurnomsPage() {
               <h2 id="recus" className="eyebrow mb-2">Pour toi</h2>
               {received.pending.length > 0 && (
                 <ul className="mb-3 space-y-2">
+                  <AnimatePresence initial={false}>
                   {received.pending.map((n) => (
-                    <li key={n.id} className="card flex items-center gap-3 p-4">
+                    <motion.li
+                      key={n.id}
+                      layout={!reduce}
+                      initial={{ opacity: 0, y: reduce ? 0 : 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: reduce ? 1 : 0.96 }}
+                      transition={SPRING.soft}
+                      className="card flex items-center gap-3 p-4"
+                    >
                       <Label n={n} tone="pending" />
                       <button className="flex h-11 w-11 items-center justify-center rounded-full border border-line text-mute hover:text-danger" aria-label={`Refuser « ${n.label} »`} disabled={busy === n.id} onClick={() => act(n.id, "refuse")}>
                         <X className="h-4 w-4" />
@@ -99,15 +121,25 @@ export default function SurnomsPage() {
                       <button className="btn btn-primary px-4" disabled={busy === n.id} onClick={() => act(n.id, "accept")}>
                         {busy === n.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Check className="h-4 w-4" /> Accepter</>}
                       </button>
-                    </li>
+                    </motion.li>
                   ))}
+                  </AnimatePresence>
                 </ul>
               )}
               {received.active ? (
-                <div className="card-hero p-5">
+                <motion.div
+                  key={received.active.id}
+                  initial={justAccepted === received.active.id ? { opacity: 0, scale: reduce ? 1 : 0.96 } : false}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={SPRING.soft}
+                  className="card-hero relative p-5"
+                >
                   <p className="text-xs uppercase tracking-[0.18em] opacity-80">Actif</p>
-                  <div className="mt-1 flex"><Label n={received.active} tone="active" /></div>
-                </div>
+                  <div className="mt-1 flex"><Label n={received.active} tone="active" typeIn={justAccepted === received.active.id} /></div>
+                  <span aria-hidden className="pointer-events-none absolute right-8 top-1/2 h-0 w-0">
+                    <HeartBurst fire={justAccepted === received.active.id ? cheer : 0} />
+                  </span>
+                </motion.div>
               ) : received.pending.length === 0 ? (
                 <div className="card"><EmptyState title="Pas encore de surnom." text={`${partnerName} peut t'en proposer un ici.`} /></div>
               ) : null}

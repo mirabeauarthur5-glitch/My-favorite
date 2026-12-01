@@ -1,6 +1,8 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Bell, BellOff, Loader2 } from "lucide-react";
+import { SPRING } from "@/lib/motion";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useSession } from "./session";
 
@@ -30,6 +32,14 @@ export function PushToggle() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const vapid = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+  const reduce = useReducedMotion();
+  // La cloche ne sonne que lorsqu'on vient d'activer (pas au premier affichage).
+  const [ring, setRing] = useState(0);
+  const prev = useRef<State>("loading");
+  useEffect(() => {
+    if (state === "on" && prev.current === "off") setRing((r) => r + 1);
+    prev.current = state;
+  }, [state]);
 
   useEffect(() => {
     (async () => {
@@ -109,7 +119,20 @@ export function PushToggle() {
     <div className="px-4 py-3.5">
       <div className="flex items-center gap-4">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2 text-forest">
-          {state === "on" ? <Bell className="h-5 w-5" aria-hidden /> : <BellOff className="h-5 w-5" aria-hidden />}
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span
+              key={state === "on" ? `on-${ring}` : "off"}
+              aria-hidden
+              className="inline-flex"
+              style={{ originY: 0.15 }}
+              initial={{ opacity: 0, scale: 0.7 }}
+              animate={ring && state === "on" && !reduce ? { opacity: 1, scale: 1, rotate: [0, 16, -14, 10, -6, 0] } : { opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.7 }}
+              transition={ring && state === "on" ? { ...SPRING.soft, rotate: { duration: 0.7, ease: "easeInOut" } } : SPRING.snappy}
+            >
+              {state === "on" ? <Bell className="h-5 w-5" /> : <BellOff className="h-5 w-5" />}
+            </motion.span>
+          </AnimatePresence>
         </span>
         <span className="flex-1">
           <span className="block text-sm text-ink">Notifications sur cet appareil</span>

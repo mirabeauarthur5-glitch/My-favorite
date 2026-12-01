@@ -1,7 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Camera, Loader2, Plus, Trash2, X } from "lucide-react";
+import { SPRING } from "@/lib/motion";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { uploadMedia } from "@/lib/media";
 import { useSession } from "@/components/session";
@@ -18,6 +20,7 @@ export default function EditProfilePage() {
   const [bio, setBio] = useState("");
   const [birthday, setBirthday] = useState("");
   const [words, setWords] = useState<string[]>([]);
+  const reduce = useReducedMotion();
   const [draft, setDraft] = useState("");
   const [avatar, setAvatar] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -135,13 +138,23 @@ export default function EditProfilePage() {
             <p className="mb-2 text-sm text-mute">Jusqu&apos;à {MAX_WORDS} mots que tu choisis pour te décrire.</p>
             {words.length > 0 && (
               <ul className="mb-3 flex flex-wrap gap-2">
-                {words.map((w) => (
-                  <li key={w}>
-                    <button type="button" className="chip min-h-[36px] text-sm text-ink" onClick={() => setWords((l) => l.filter((x) => x !== w))} aria-label={`Retirer ${w}`}>
-                      {w} <X className="h-3.5 w-3.5" aria-hidden />
-                    </button>
-                  </li>
-                ))}
+                {/* Chaque mot ajouté éclot, chaque mot retiré s'efface ; les voisins glissent en place. */}
+                <AnimatePresence initial={false} mode="popLayout">
+                  {words.map((w) => (
+                    <motion.li
+                      key={w}
+                      layout={!reduce}
+                      initial={{ opacity: 0, scale: reduce ? 1 : 0.85 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: reduce ? 1 : 0.85 }}
+                      transition={SPRING.soft}
+                    >
+                      <button type="button" className="chip min-h-[36px] text-sm text-ink" onClick={() => setWords((l) => l.filter((x) => x !== w))} aria-label={`Retirer ${w}`}>
+                        {w} <X className="h-3.5 w-3.5" aria-hidden />
+                      </button>
+                    </motion.li>
+                  ))}
+                </AnimatePresence>
               </ul>
             )}
             {words.length < MAX_WORDS && (

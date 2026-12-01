@@ -2,7 +2,8 @@
 import { useEffect, useState } from "react";
 import { PushToggle } from "@/components/PushToggle";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { DURATION, SPRING } from "@/lib/motion";
 import { Download, Loader2, LogOut, Moon, Smartphone, Trash2, UserRound } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useSession } from "@/components/session";
@@ -53,6 +54,7 @@ export default function SettingsPage() {
   const [delInput, setDelInput] = useState("");
   const [delBusy, setDelBusy] = useState(false);
   const [delErr, setDelErr] = useState<string | null>(null);
+  const reduce = useReducedMotion();
 
   async function loadPrefs() {
     setPrefsError(false);
@@ -222,11 +224,13 @@ export default function SettingsPage() {
 
         <section className="card p-5">
           <p className="eyebrow mb-2 text-danger">Supprimer mon compte</p>
+          <AnimatePresence mode="wait" initial={false}>
           {!delOpen ? (
-            <button className="btn btn-ghost w-full text-danger" onClick={() => setDelOpen(true)}><Trash2 className="h-4 w-4" /> Supprimer mon compte</button>
+            <motion.div key="closed" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: DURATION.fast }}>
+              <button className="btn btn-ghost w-full text-danger" onClick={() => setDelOpen(true)}><Trash2 className="h-4 w-4" /> Supprimer mon compte</button>
+            </motion.div>
           ) : (
-            <AnimatePresence>
-              <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }} className="space-y-3">
+              <motion.div key="open" initial={{ opacity: 0, y: reduce ? 0 : 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={SPRING.soft} className="space-y-3">
                 <p className="text-sm text-ink">
                   Tes messages, moments, photos, audios, surnoms et préférences seront effacés. Le contenu de {partner?.display_name || "ton favori"} reste intact. C&apos;est définitif.
                 </p>
@@ -240,8 +244,8 @@ export default function SettingsPage() {
                   </button>
                 </div>
               </motion.div>
-            </AnimatePresence>
           )}
+          </AnimatePresence>
         </section>
 
         <button onClick={signOut} className="btn btn-ghost w-full text-danger"><LogOut className="h-4 w-4" /> Se déconnecter</button>

@@ -1,11 +1,13 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
 import { ArrowLeft, Check, Clock, Users } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { EmptyState } from "@/components/Mascot";
 import { ErrorBox } from "@/components/dice/ui";
+import { SlidingChips, TiltCard } from "@/components/dice/motion";
+import { Item, Stagger } from "@/components/motion";
+import { rememberOrigin } from "./shared";
 import {
   EXPERIENCE_CATEGORIES,
   EXPERIENCE_CATEGORY_LABEL,
@@ -60,13 +62,13 @@ export default function DecouvrirPage() {
       </header>
 
       <div className="space-y-5 px-5">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrer par catégorie">
-          {(["all", ...EXPERIENCE_CATEGORIES] as Filter[]).map((f) => (
-            <button key={f} type="button" className="chip min-h-[44px] px-4 text-sm" aria-pressed={filter === f} onClick={() => setFilter(f)}>
-              {f === "all" ? "Toutes" : EXPERIENCE_CATEGORY_LABEL[f]}
-            </button>
-          ))}
-        </div>
+        <SlidingChips
+          group="decouvrir-filter"
+          label="Filtrer par catégorie"
+          options={(["all", ...EXPERIENCE_CATEGORIES] as Filter[]).map((f) => ({ value: f, label: f === "all" ? "Toutes" : EXPERIENCE_CATEGORY_LABEL[f] }))}
+          value={filter}
+          onChange={setFilter}
+        />
 
         {error && <ErrorBox text="Impossible de charger les expériences." onRetry={load} />}
 
@@ -81,12 +83,21 @@ export default function DecouvrirPage() {
             <EmptyState title="Rien par ici pour l'instant." text="Les expériences arrivent bientôt." />
           </div>
         ) : (
-          <ul className="grid grid-cols-2 gap-3">
-            {shown.map((e, i) => (
-              <motion.li key={e.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, delay: Math.min(i, 8) * 0.03 }}>
-                <Link href={`/decouvrir/${e.id}`} className="card flex h-full min-h-[160px] flex-col p-4">
+          // `key={filter}` : la cascade rejoue à chaque changement de filtre.
+          <Stagger key={filter} className="grid grid-cols-2 gap-3" role="list" step={0.05}>
+            {shown.map((e, i) => {
+              // Au-delà des 12 premières cartes, pas d'animation d'entrée (listes longues).
+              const Cell = i < 12 ? Item : "div";
+              return (
+              <Cell key={e.id} role="listitem">
+                <TiltCard className="h-full">
+                <Link
+                  href={`/decouvrir/${e.id}`}
+                  className="card flex h-full min-h-[160px] flex-col p-4 transition-colors hover:border-forest/50"
+                  onClick={(ev) => rememberOrigin(e.id, ev.currentTarget)}
+                >
                   <p className="eyebrow">{EXPERIENCE_CATEGORY_LABEL[e.category]}</p>
-                  <h2 className="mt-2 font-serif text-lg leading-snug text-ink">{e.title}</h2>
+                  <h2 data-shared="title" className="mt-2 origin-top-left font-serif text-lg leading-snug text-ink">{e.title}</h2>
                   <p className="mt-1 line-clamp-2 text-xs text-mute">{e.description}</p>
                   <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-3 text-xs text-mute">
                     <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" /> {e.duration_minutes} min</span>
@@ -98,9 +109,11 @@ export default function DecouvrirPage() {
                     ) : null}
                   </div>
                 </Link>
-              </motion.li>
-            ))}
-          </ul>
+                </TiltCard>
+              </Cell>
+              );
+            })}
+          </Stagger>
         )}
       </div>
     </div>

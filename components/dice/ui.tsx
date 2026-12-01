@@ -1,9 +1,12 @@
 "use client";
+import { motion, useReducedMotion } from "framer-motion";
 import { RefreshCw } from "lucide-react";
 import { cn } from "@/lib/format";
+import { SPRING } from "@/lib/motion";
 
 /** Interrupteur accessible (role="switch"). */
 export function Toggle({ on, onChange, label, hint, disabled }: { on: boolean; onChange: (v: boolean) => void; label: string; hint?: string; disabled?: boolean }) {
+  const reduce = useReducedMotion();
   return (
     <button
       type="button"
@@ -18,7 +21,13 @@ export function Toggle({ on, onChange, label, hint, disabled }: { on: boolean; o
         {hint && <span className="block text-xs text-mute">{hint}</span>}
       </span>
       <span className={cn("relative h-7 w-12 shrink-0 rounded-full border border-line transition-colors", on ? "bg-forest" : "bg-surface-2")}>
-        <span className={cn("absolute top-0.5 h-5.5 w-5.5 rounded-full bg-surface shadow transition-all", on ? "left-[22px]" : "left-0.5")} style={{ width: 22, height: 22 }} />
+        <motion.span
+          className="absolute left-0.5 top-0.5 rounded-full bg-surface shadow"
+          style={{ width: 22, height: 22 }}
+          initial={false}
+          animate={{ x: on ? 20 : 0 }}
+          transition={reduce ? { duration: 0 } : SPRING.snappy}
+        />
       </span>
     </button>
   );

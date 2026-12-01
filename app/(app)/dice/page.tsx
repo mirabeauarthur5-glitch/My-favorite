@@ -2,14 +2,17 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
-import { ChevronRight, Dices, Loader2, Play } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
+import { ChevronRight, Loader2, Play } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useSession } from "@/components/session";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/Mascot";
 import { DieFace } from "@/components/dice/DiceRoll";
 import { ErrorBox, SkeletonList } from "@/components/dice/ui";
+import { SlidingChips, WiggleDice } from "@/components/dice/motion";
+import { Stagger, Item } from "@/components/motion";
+import { pressable } from "@/lib/motion";
 import { dateTime } from "@/lib/format";
 import { INTENTIONS, INTENTION_HINT, INTENTION_LABEL, LEVELS, LEVEL_LABEL, type DiceSession, type Intention, type Level } from "@/lib/dice/types";
 
@@ -24,6 +27,7 @@ export default function DiceHome() {
   const [level, setLevel] = useState<Level>("leger");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const reduce = useReducedMotion();
 
   const load = useCallback(async () => {
     setLoadError(false);
@@ -109,40 +113,34 @@ export default function DiceHome() {
 
         <section className="card space-y-5 p-5" aria-labelledby="dice-new">
           <div className="flex items-center gap-3">
-            <DieFace value={5} size={44} />
-            <DieFace value={3} size={44} />
+            <motion.span className="inline-flex" animate={reduce ? undefined : { rotate: [0, -6, 0] }} transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}>
+              <DieFace value={5} size={44} />
+            </motion.span>
+            <motion.span className="inline-flex" animate={reduce ? undefined : { rotate: [0, 6, 0] }} transition={{ duration: 4, delay: 0.5, repeat: Infinity, ease: "easeInOut" }}>
+              <DieFace value={3} size={44} />
+            </motion.span>
             <h2 id="dice-new" className="ml-1 font-serif text-2xl text-ink">Nouvelle partie.</h2>
           </div>
 
           <fieldset>
             <legend className="eyebrow mb-2">Intention</legend>
-            <div className="flex flex-wrap gap-2">
-              {INTENTIONS.map((i) => (
-                <button key={i} type="button" className="chip min-h-[44px] px-4 text-sm" aria-pressed={intention === i} onClick={() => setIntention(i)}>
-                  {INTENTION_LABEL[i]}
-                </button>
-              ))}
-            </div>
-            <p className="mt-2 text-sm text-mute">{INTENTION_HINT[intention]}.</p>
+            <SlidingChips group="dice-intention" options={INTENTIONS.map((i) => ({ value: i, label: INTENTION_LABEL[i] }))} value={intention} onChange={setIntention} />
+            <motion.p key={intention} className="mt-2 text-sm text-mute" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }} aria-live="polite">
+              {INTENTION_HINT[intention]}.
+            </motion.p>
           </fieldset>
 
           <fieldset>
             <legend className="eyebrow mb-2">Niveau</legend>
-            <div className="flex flex-wrap gap-2">
-              {LEVELS.map((l) => (
-                <button key={l} type="button" className="chip min-h-[44px] px-4 text-sm" aria-pressed={level === l} onClick={() => setLevel(l)}>
-                  {LEVEL_LABEL[l]}
-                </button>
-              ))}
-            </div>
+            <SlidingChips group="dice-level" options={LEVELS.map((l) => ({ value: l, label: LEVEL_LABEL[l] }))} value={level} onChange={setLevel} />
           </fieldset>
 
           {open && <p className="text-sm text-mute">Lancer une nouvelle partie refermera celle en cours.</p>}
           {error && <p className="text-sm text-danger" role="alert">{error}</p>}
 
-          <button type="button" onClick={launch} disabled={busy} className="btn btn-primary w-full py-4 text-base">
-            {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Dices className="h-5 w-5" />} Lancer les dés
-          </button>
+          <motion.button type="button" onClick={launch} disabled={busy} className="btn btn-primary w-full py-4 text-base" variants={{ rest: { scale: 1 }, press: { scale: 0.97 } }} transition={pressable.transition} initial="rest" whileHover="wiggle" whileTap={["press", "wiggle"]}>
+            {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <WiggleDice className="h-5 w-5" />} Lancer les dés
+          </motion.button>
         </section>
 
         <section aria-labelledby="dice-history">
@@ -156,9 +154,11 @@ export default function DiceHome() {
               <EmptyState title="Aucune partie pour l'instant." text="Vos parties terminées apparaîtront ici, avec leurs questions." mood="curious" />
             </div>
           ) : (
-            <ul className="card divide-y divide-line">
-              {past.map((s) => (
-                <li key={s.id}>
+            <Stagger className="card divide-y divide-line" role="list" step={0.04}>
+              {past.map((s, i) => {
+                const Row = i < 12 ? Item : "div";
+                return (
+                <Row key={s.id} role="listitem">
                   <Link href={`/dice/${s.id}`} className="flex min-h-[56px] items-center gap-3 px-4 py-3">
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-medium text-ink">
@@ -170,9 +170,10 @@ export default function DiceHome() {
                     </span>
                     <ChevronRight className="h-4 w-4 text-mute" />
                   </Link>
-                </li>
-              ))}
-            </ul>
+                </Row>
+                );
+              })}
+            </Stagger>
           )}
         </section>
       </div>
