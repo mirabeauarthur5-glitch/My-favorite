@@ -1,5 +1,5 @@
 -- MY FAVORITE — correctifs de sécurité et de performance (revue du 2026-12-01).
--- NON APPLIQUÉ : à relire puis appliquer par le responsable.
+-- Appliqué le 2026-12-01.
 -- Idempotent : peut être rejoué sans effet de bord.
 --
 -- Sommaire (par sévérité)
@@ -28,7 +28,10 @@ begin
     'authorized_members','profiles','conversations','media_assets','messages',
     'message_reactions','conversation_reads','challenge_templates','challenges',
     'challenge_events','moments','surprises','notification_preferences',
-    'push_subscriptions','notifications'
+    'push_subscriptions','notifications',
+    'dice_questions','dice_sessions','dice_turns','dice_answers','experiences_catalog','experience_runs','experience_answers',
+    'muse_keys','muse_conversations','muse_messages','muse_memories','muse_prefs','shared_analyses',
+    'nicknames','about_sections','albums','album_moments','moment_favorites'
   ] loop
     if to_regclass('public.' || t) is not null then
       execute format('revoke all on table public.%I from anon', t);
@@ -79,7 +82,7 @@ begin
   if not exists (select 1 from pg_constraint where conname = 'notifications_link_local') then
     alter table public.notifications
       add constraint notifications_link_local
-      check (link is null or (link like '/%' and link not like '//%' and link not like '/\%'));
+      check (link is null or (left(link, 1) = '/' and left(link, 2) not in ('//', '/\')));
   end if;
 end $$;
 

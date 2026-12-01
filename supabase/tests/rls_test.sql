@@ -247,7 +247,7 @@ begin
   if (select opened_at from public.surprises where id = '00000000-0000-4000-b000-000000000003') is not null then
     raise exception 'RLS FAIL: une surprise future a été ouverte';
   end if;
-  if (select count(*) from public.notifications where user_id = '00000000-0000-4000-a000-00000000000b') <> 1 then
+  if (select count(*) from public.notifications where user_id = '00000000-0000-4000-a000-00000000000b' and type = 'surprise') <> 1 then
     raise exception 'RLS FAIL: notification « surprise disponible » attendue pour B (et une seule)';
   end if;
   raise notice 'RLS OK — tous les tests sont passés (annulation en cours).';

@@ -27,7 +27,7 @@ type KeyLabel = "PRIMARY" | "SECONDARY" | "TERTIARY";
 
 function keys(): { label: KeyLabel; key: string }[] {
   const list: { label: KeyLabel; key: string | undefined }[] = [
-    { label: "PRIMARY", key: process.env.GEMINI_API_KEY_PRIMARY ?? process.env.GEMINI_API_KEY },
+    { label: "PRIMARY", key: process.env.GEMINI_API_KEY_PRIMARY || process.env.GEMINI_API_KEY },
     { label: "SECONDARY", key: process.env.GEMINI_API_KEY_SECONDARY },
     { label: "TERTIARY", key: process.env.GEMINI_API_KEY_TERTIARY },
   ];
