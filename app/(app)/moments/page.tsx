@@ -1,16 +1,17 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AnimatePresence } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, FolderPlus, FolderMinus, ImageIcon, MoreHorizontal, Plus, Trash2 } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useSession } from "@/components/session";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/Mascot";
-import { Lightbox } from "@/components/media";
 import { BottomSheet, ErrorRetry, SheetAction } from "@/components/chat/BottomSheet";
 import { MomentCard } from "@/components/moments/MomentCard";
 import { AddMomentSheet } from "@/components/moments/AddMomentSheet";
-import { AlbumGrid, AlbumPickerSheet, NewAlbumSheet, PickMomentsSheet } from "@/components/moments/Albums";
+import { AlbumCover, AlbumGrid, AlbumPickerSheet, NewAlbumSheet, PickMomentsSheet, albumCoverLayoutId } from "@/components/moments/Albums";
+import { PhotoViewer, type OpenPhoto } from "@/components/moments/PhotoViewer";
+import { DURATION, EASE, SPRING } from "@/lib/motion";
 import { groupByMonth, type Album, type AlbumLink, type Moment } from "@/components/moments/types";
 import { cn } from "@/lib/format";
 
@@ -43,7 +44,8 @@ export default function MomentsPage() {
   const [pickerFor, setPickerFor] = useState<Moment | null>(null);
   const [pickMoments, setPickMoments] = useState(false);
   const [albumMenu, setAlbumMenu] = useState(false);
-  const [lightbox, setLightbox] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<OpenPhoto | null>(null);
+  const reduce = useReducedMotion();
   const [toast, setToast] = useState<string | null>(null);
 
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(null), 2400); };
@@ -164,8 +166,8 @@ export default function MomentsPage() {
   const shown = items.filter((m) => (filter === "all" ? true : filter === "fav" ? favs.has(m.id) : m.kind === filter));
   const groups = useMemo(() => groupByMonth(shown), [shown]);
 
-  const card = (m: Moment) => (
-    <MomentCard key={m.id} m={m} favorite={favs.has(m.id)} onToggleFavorite={() => toggleFav(m)} onMore={() => setMenuFor(m)} onOpenImage={setLightbox} />
+  const card = (m: Moment, index: number, scope = "fil") => (
+    <MomentCard key={m.id} m={m} index={index} scope={scope} favorite={favs.has(m.id)} onToggleFavorite={() => toggleFav(m)} onMore={() => setMenuFor(m)} onOpenPhoto={setPhoto} />
   );
 
   const skeleton = (
@@ -185,7 +187,16 @@ export default function MomentsPage() {
           </button>
           <p className="eyebrow">Album</p>
         </header>
-        <div className="flex items-end justify-between gap-3 px-5 pb-4">
+        {/* La couverture touchée dans la grille s'agrandit ici (layoutId partagé). */}
+        <div className="px-5 pb-4">
+          <AlbumCover mediaId={coverOf(openAlbum)} layoutId={albumCoverLayoutId(openAlbum.id)} className="!aspect-[16/9] rounded-[1.25rem]" />
+        </div>
+        <motion.div
+          className="flex items-end justify-between gap-3 px-5 pb-4"
+          initial={{ opacity: 0, y: reduce ? 0 : 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: DURATION.slow, ease: EASE, delay: reduce ? 0 : 0.12 }}
+        >
           <div className="min-w-0">
             <h1 className="break-words font-serif text-3xl text-ink">{openAlbum.title}</h1>
             <p className="mt-1 text-sm text-mute">{albumItems.length === 0 ? "Vide pour l'instant" : `${albumItems.length} moment${albumItems.length > 1 ? "s" : ""}`}</p>
@@ -200,7 +211,7 @@ export default function MomentsPage() {
               </button>
             )}
           </div>
-        </div>
+        </motion.div>
         <div className="px-5">
           {albumItems.length === 0 ? (
             <EmptyState
@@ -210,7 +221,7 @@ export default function MomentsPage() {
               action={<button type="button" onClick={() => setAdding(true)} className="btn btn-ghost">Nouveau moment</button>}
             />
           ) : (
-            <div className="columns-2 gap-3 [&>*]:mb-3">{albumItems.map(card)}</div>
+            <div className="columns-2 gap-3 [&>*]:mb-3">{albumItems.map((m, i) => card(m, i, openAlbum.id))}</div>
           )}
         </div>
         {sheets()}
@@ -240,9 +251,12 @@ export default function MomentsPage() {
             role="tab"
             aria-selected={tab === t}
             onClick={() => setTab(t)}
-            className={cn("min-h-11 rounded-full text-sm font-medium transition-colors", tab === t ? "bg-forest text-on-forest" : "text-mute hover:text-ink")}
+            className={cn("relative min-h-11 rounded-full text-sm font-medium transition-colors", tab === t ? "text-on-forest" : "text-mute hover:text-ink")}
           >
-            {t === "moments" ? "Moments" : "Albums"}
+            {tab === t && (
+              <motion.span aria-hidden layoutId={reduce ? undefined : "moments-tab-pill"} className="absolute inset-0 rounded-full bg-forest" transition={SPRING.soft} />
+            )}
+            <span className="relative">{t === "moments" ? "Moments" : "Albums"}</span>
           </button>
         ))}
       </div>
@@ -283,12 +297,16 @@ export default function MomentsPage() {
             />
           )
         ) : (
-          groups.map((g) => (
-            <section key={g.month} className="mb-8">
-              <h2 className="mb-4 font-serif text-xl capitalize text-forest">{g.month}</h2>
-              <div className="columns-2 gap-3 [&>*]:mb-3">{g.items.map(card)}</div>
-            </section>
-          ))
+          (() => {
+            // Rang global d'affichage : seules les 12 premières cartes descendent en cascade.
+            let rank = 0;
+            return groups.map((g) => (
+              <section key={g.month} className="mb-8">
+                <h2 className="mb-4 font-serif text-xl capitalize text-forest">{g.month}</h2>
+                <div className="columns-2 gap-3 [&>*]:mb-3">{g.items.map((m) => card(m, rank++))}</div>
+              </section>
+            ));
+          })()
         )}
       </div>
       {sheets()}
@@ -328,6 +346,7 @@ export default function MomentsPage() {
               onToggle={(albumId, add) => setInAlbum(albumId, pickerFor.id, add)}
               onCreate={() => { setNewAlbum({ thenAddMoment: pickerFor.id }); setPickerFor(null); }}
               onClose={() => setPickerFor(null)}
+              moment={pickerFor}
             />
           )}
         </AnimatePresence>
@@ -346,10 +365,23 @@ export default function MomentsPage() {
             </BottomSheet>
           )}
         </AnimatePresence>
-        <Lightbox url={lightbox} onClose={() => setLightbox(null)} />
-        {toast && (
-          <div role="status" className="fixed bottom-28 left-1/2 z-50 -translate-x-1/2 rounded-full border border-line bg-surface px-4 py-2 text-sm text-ink shadow-lg">{toast}</div>
-        )}
+        <PhotoViewer photo={photo} onClose={() => setPhoto(null)} />
+        <div className="pointer-events-none fixed inset-x-0 bottom-28 z-50 flex justify-center" role="status" aria-live="polite">
+          <AnimatePresence>
+            {toast && (
+              <motion.div
+                key={toast}
+                className="rounded-full border border-line bg-surface px-4 py-2 text-sm text-ink shadow-lg"
+                initial={{ opacity: 0, y: reduce ? 0 : 12, scale: reduce ? 1 : 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: reduce ? 0 : 6 }}
+                transition={SPRING.soft}
+              >
+                {toast}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
       </>
     );
   }

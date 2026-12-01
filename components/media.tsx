@@ -178,13 +178,13 @@ export function Lightbox({ url, onClose, layoutId }: { url: string | null; onClo
   const y = useMotionValue(0);
   const backdrop = useTransform(y, [0, 280], [1, 0.25]);
   const dragging = useRef(false);
+  useEffect(() => { if (url) y.set(0); }, [url, y]);
   useEffect(() => {
     if (!url) return;
-    y.set(0);
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [url, onClose, y]);
+  }, [url, onClose]);
 
   function onDragEnd(_: unknown, info: PanInfo) {
     setTimeout(() => { dragging.current = false; }, 0);
