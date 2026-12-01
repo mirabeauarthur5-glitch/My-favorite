@@ -58,8 +58,10 @@ export default function LoginPage() {
   async function verify(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    const token = code.replace(/\D/g, "");
-    if (token.length < 6) return setError("wrong_code");
+    // Lit le champ directement : l'envoi automatique peut précéder la mise à jour de l'état.
+    const field = (e.currentTarget as HTMLFormElement).elements.namedItem("code") as HTMLInputElement | null;
+    const token = (field?.value ?? code).replace(/\D/g, "");
+    if (token.length !== 6) return setError("wrong_code");
     if (left === 0) return setError("expired");
     setBusy(true);
     const { error: err } = await supabaseBrowser().auth.verifyOtp({ email, token, type: "email" });
@@ -113,16 +115,23 @@ export default function LoginPage() {
                 <label htmlFor="code" className="sr-only">Code reçu</label>
                 <input
                   id="code"
+                  name="code"
                   type="text"
                   inputMode="numeric"
                   autoComplete="one-time-code"
                   autoFocus
-                  maxLength={8}
+                  maxLength={6}
+                  pattern="[0-9]{6}"
                   aria-invalid={error === "wrong_code"}
                   className="input text-center font-mono text-2xl tracking-[0.5em]"
                   placeholder="••••••"
                   value={code}
-                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+                  onChange={(e) => {
+                    const v = e.target.value.replace(/\D/g, "").slice(0, 6);
+                    setCode(v);
+                    // Envoi automatique dès le 6e chiffre (saisi ou collé depuis le clavier).
+                    if (v.length === 6 && !busy) setTimeout(() => e.target.form?.requestSubmit(), 0);
+                  }}
                 />
                 <p className={`text-center text-sm ${left === 0 ? "text-danger" : "text-mute"}`} aria-live="polite">
                   {left > 0 ? <>Code valable encore <span className="font-mono text-ink">{mmss(left)}</span></> : "Ce code a expiré."}

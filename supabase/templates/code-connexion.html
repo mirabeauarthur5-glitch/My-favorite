@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- Modèle Supabase (Go template) : la version « lui » s'affiche pour l'adresse du créateur, la version « elle » pour toutes les autres. -->
 <html lang="fr">
 <head>
 <meta charset="utf-8">
@@ -32,8 +33,8 @@
           <!-- Carte -->
           <tr>
             <td style="background:#FFFDF8;border:1px solid #DDD3BF;border-radius:20px;padding:32px 28px;">
-              <h1 style="margin:0 0 8px;font-family:Georgia,'Times New Roman',serif;font-weight:normal;font-size:28px;line-height:1.2;color:#1F2F28;">Encore perdu la clé, ma belle inconnue&nbsp;?</h1>
-              <p style="margin:0 0 24px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#5F665E;">Ici, pas de mot de passe à oublier&nbsp;: juste un petit code rien qu'à toi. Tape-le vite, je t'attends de l'autre côté.</p>
+              <h1 style="margin:0 0 8px;font-family:Georgia,'Times New Roman',serif;font-weight:normal;font-size:28px;line-height:1.2;color:#1F2F28;">{{ if eq .Email "mirabeauarthur242@gmail.com" }}Te revoilà, beau brun&nbsp;?{{ else }}Encore perdu la clé, ma belle inconnue&nbsp;?{{ end }}</h1>
+              <p style="margin:0 0 24px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#5F665E;">{{ if eq .Email "mirabeauarthur242@gmail.com" }}Pas de mot de passe ici non plus&nbsp;: juste ton petit code. Tape-le vite, elle t'attend peut-être déjà de l'autre côté.{{ else }}Ici, pas de mot de passe à oublier&nbsp;: juste un petit code rien qu'à toi. Tape-le vite, je t'attends de l'autre côté.{{ end }}</p>
 
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
@@ -41,10 +42,10 @@
                 </tr>
               </table>
 
-              <p style="margin:20px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#5F665E;">Il s'autodétruit dans <strong style="color:#1F2F28;">5 minutes</strong>. Comme mes bonnes résolutions quand tu souris.</p>
+              <p style="margin:20px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#5F665E;">Il s'autodétruit dans <strong style="color:#1F2F28;">5 minutes</strong>. {{ if eq .Email "mirabeauarthur242@gmail.com" }}Comme ta patience quand elle ne répond pas.{{ else }}Comme mes bonnes résolutions quand tu souris.{{ end }}</p>
 
               <!-- Lien de secours -->
-              <p style="margin:24px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#5F665E;">Trop pressée pour recopier&nbsp;?</p>
+              <p style="margin:24px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#5F665E;">{{ if eq .Email "mirabeauarthur242@gmail.com" }}Trop pressé pour recopier&nbsp;?{{ else }}Trop pressée pour recopier&nbsp;?{{ end }}</p>
               <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:12px;">
                 <tr>
                   <td align="center" style="border-radius:999px;background:#2A4137;">
