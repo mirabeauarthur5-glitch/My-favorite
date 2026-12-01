@@ -80,6 +80,13 @@ export default function LuiPage() {
     load();
   }, [load]);
 
+  // Lien de notification « /lui#<id> » : le contenu arrive après coup, on fait défiler une fois chargé.
+  useEffect(() => {
+    if (!items?.length) return;
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    if (id) document.getElementById(id)?.scrollIntoView({ block: "center" });
+  }, [items]);
+
   async function remove(id: string) {
     setItems((l) => l?.filter((i) => i.id !== id) ?? l);
     const { error: e } = await supabaseBrowser().from("about_sections").delete().eq("id", id);

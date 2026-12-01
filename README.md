@@ -91,6 +91,17 @@ npx vitest run tests/gemini.test.ts  # service Gemini (fetch simulé : repli de 
 npx tsc --noEmit                     # types
 ```
 
+Tests e2e des parcours publics (`tests/e2e/public.spec.mjs` : redirections vers `/login`, page de connexion, validation de l'e-mail, thème sombre, `/offline`, manifeste, absence de défilement horizontal à 360 px, contrôles d'accessibilité de base). Ils utilisent `node:test` et un Playwright **déjà installé globalement** (résolu via `NODE_PATH`) : rien à ajouter au `package.json`, aucun `npm install`.
+
+```bash
+npm run build
+npx next start -p 3100 &             # .env.local suffit (une clé anon factice convient)
+node --test tests/e2e/*.mjs          # E2E_URL=http://localhost:3100 par défaut
+pkill -f next-server                 # arrêter le serveur
+```
+
+Si Playwright n'est pas trouvé : `NODE_PATH="$(npm root -g)" node --test tests/e2e/*.mjs`. Sous Node 22, `node --test` n'accepte pas un dossier seul : passer le motif `tests/e2e/*.mjs`.
+
 Tests RLS (une transaction annulée par `ROLLBACK`, aucune donnée ne reste) :
 
 ```bash
