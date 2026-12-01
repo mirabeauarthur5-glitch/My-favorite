@@ -281,3 +281,36 @@ begin
 end $$;
 revoke all on function public.delete_my_account() from public, anon;
 grant execute on function public.delete_my_account() to authenticated;
+
+---------------------------------------------------------------------------
+-- 7. « Encourager » un projet (le partenaire notifie le créateur).
+---------------------------------------------------------------------------
+-- notify_user() n'est pas exécutable par les clients : cette fonction l'enveloppe.
+-- Limite : un encouragement par projet et par heure.
+create or replace function public.encourage_project(p_id uuid)
+returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  a public.about_sections;
+  v_me uuid := auth.uid();
+  v_name text;
+begin
+  if not public.is_member() then raise exception 'Accès refusé' using errcode = '42501'; end if;
+  select * into a from public.about_sections where id = p_id;
+  if not found or a.section <> 'projets' then raise exception 'Projet introuvable' using errcode = 'P0002'; end if;
+  if a.subject_id = v_me then raise exception 'On ne s''encourage pas soi-même ici' using errcode = 'P0001'; end if;
+  if exists (
+    select 1 from public.notifications
+    where user_id = a.subject_id and type = 'encourage' and link = '/lui#' || a.id::text
+      and created_at > now() - interval '1 hour'
+  ) then
+    return;
+  end if;
+  select coalesce(nullif(display_name, ''), 'Ton favori') into v_name from public.profiles where id = v_me;
+  perform public.notify_user(a.subject_id, 'encourage',
+    v_name || ' t''encourage',
+    case when a.title <> '' then '« ' || a.title || ' »' else 'Pour ton projet' end,
+    '/lui#' || a.id::text);
+end $$;
+revoke all on function public.encourage_project(uuid) from public, anon;
+grant execute on function public.encourage_project(uuid) to authenticated;

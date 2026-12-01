@@ -2,10 +2,12 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, Check, Clock, Loader2, Plus, RefreshCw, Send, Shuffle, Sparkles, X, Camera, Timer, Award } from "lucide-react";
+import { ArrowLeft, Check, Clock, Loader2, Plus, RefreshCw, Send, Shuffle, Sparkles, X, Camera } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useSession } from "@/components/session";
 import { PageHeader } from "@/components/PageHeader";
+import { EmptyState } from "@/components/Mascot";
+import { BottomSheet, ErrorRetry } from "@/components/chat/BottomSheet";
 import { AudioPlayer, Lightbox, MediaImage } from "@/components/media";
 import { AudioRecorder } from "@/components/AudioRecorder";
 import { uploadMedia, computeWaveform } from "@/lib/media";
@@ -20,7 +22,7 @@ const EVENT_LABEL: Record<string, string> = {
   declined: "a refusé",
   replaced: "a demandé un autre défi",
   completed: "a terminé le défi",
-  validated: "a validé ✨",
+  validated: "a salué le défi ✨",
   reopened: "a rouvert le défi",
 };
 const RESPONSE_LABEL: Record<ResponseType, string> = { text: "Texte", photo: "Photo", audio: "Audio", any: "Libre" };
@@ -31,9 +33,18 @@ function errMsg(e: unknown) {
 
 export default function ChallengesPage() {
   return (
-    <Suspense fallback={<div className="flex h-full items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-mute" /></div>}>
+    <Suspense fallback={<ListSkeleton />}>
       <Challenges />
     </Suspense>
+  );
+}
+
+function ListSkeleton() {
+  return (
+    <div className="space-y-3 px-5 pt-24" aria-busy="true" aria-label="Chargement">
+      <span className="skeleton block h-40 !rounded-[1.25rem]" />
+      {[0, 1, 2].map((i) => <span key={i} className="skeleton block h-20 !rounded-[1.25rem]" />)}
+    </div>
   );
 }
 
@@ -42,19 +53,26 @@ function Challenges() {
   const router = useRouter();
   const params = useSearchParams();
   const openId = params.get("c");
+  const templateParam = params.get("template");
   const { userId, partner } = useSession();
   const [list, setList] = useState<Challenge[]>([]);
   const [daily, setDaily] = useState<ChallengeTemplate | null>(null);
   const [templates, setTemplates] = useState<ChallengeTemplate[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [proposal, setProposal] = useState<ChallengeTemplate | null>(null);
   const [creating, setCreating] = useState(false);
   const [browsing, setBrowsing] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const { data } = await supabase.from("challenges").select("*").order("created_at", { ascending: false }).limit(100);
-    setList((data ?? []) as Challenge[]);
+    const { data, error } = await supabase.from("challenges").select("*").order("created_at", { ascending: false }).limit(100);
+    if (error) setLoadError(true);
+    else {
+      setLoadError(false);
+      setList((data ?? []) as Challenge[]);
+    }
     setLoading(false);
   }, [supabase]);
 
@@ -69,6 +87,21 @@ function Challenges() {
     return () => { supabase.removeChannel(ch); };
   }, [load, supabase]);
 
+  // ?template=<id> : ouvre directement la proposition de ce défi
+  useEffect(() => {
+    if (!templateParam) return;
+    let live = true;
+    supabase.from("challenge_templates").select("*").eq("id", templateParam).maybeSingle().then(({ data }) => {
+      if (live && data) setProposal(data as ChallengeTemplate);
+    });
+    return () => { live = false; };
+  }, [templateParam, supabase]);
+
+  function closeProposal() {
+    setProposal(null);
+    if (templateParam) router.replace("/challenges");
+  }
+
   async function launch(args: { p_template_id?: string; p_prompt?: string; p_category?: ChallengeCategory; p_response_type?: ResponseType; p_duration_seconds?: number | null }) {
     setError(null);
     setBusy("launch");
@@ -77,6 +110,7 @@ function Challenges() {
     if (error) return setError(errMsg(error));
     setCreating(false);
     setBrowsing(false);
+    setProposal(null);
     await load();
     router.push(`/challenges?c=${data}`);
   }
@@ -85,7 +119,6 @@ function Challenges() {
   const sent = list.filter((c) => c.created_by === userId && ["proposed", "postponed", "accepted", "completed"].includes(c.status) && !c.validated_at);
   const toValidate = sent.filter((c) => c.status === "completed");
   const history = list.filter((c) => (c.status === "completed" && (c.validated_at || c.assignee_id === userId)) || c.status === "declined");
-  const done = list.filter((c) => c.validated_at).length;
 
   const current = openId ? list.find((c) => c.id === openId) : null;
   if (openId) {
@@ -93,60 +126,67 @@ function Challenges() {
   }
 
   return (
-    <div className="h-full overflow-y-auto pb-6">
-      <PageHeader
-        eyebrow="Complicité"
-        title="Défis"
-        right={<span className="chip"><Award className="h-3.5 w-3.5 text-forest" /> {done} validé{done > 1 ? "s" : ""}</span>}
-      />
+    <div className="h-full overflow-y-auto pb-8">
+      <PageHeader eyebrow="Complicité" title="Nos défis." subtitle="Sans chrono, sans pression : à votre rythme." />
       <div className="space-y-6 px-5">
         {!partner && <p className="card p-4 text-sm text-mute">Les défis seront disponibles dès que ton favori aura rejoint MY FAVORITE.</p>}
 
         {daily && (
-          <motion.section initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="relative overflow-hidden rounded-3xl border border-forest/40 bg-gradient-to-br from-surface to-paper p-6">
-            <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-forest/10 blur-3xl" />
-            <p className="eyebrow flex items-center gap-1.5"><Sparkles className="h-3 w-3" /> Défi du jour · {CATEGORY_LABEL[daily.category]}</p>
+          <motion.section initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="card-hero p-6">
+            <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.18em] opacity-80"><Sparkles className="h-3.5 w-3.5" aria-hidden /> Idée du jour · {CATEGORY_LABEL[daily.category]}</p>
             <p className="mt-3 font-serif text-2xl leading-snug">{daily.prompt}</p>
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <span className="chip">{RESPONSE_LABEL[daily.response_type]}</span>
-              {daily.duration_seconds && <span className="chip"><Timer className="h-3 w-3" /> {daily.duration_seconds} s</span>}
-            </div>
-            <button disabled={!partner || busy === "launch"} onClick={() => launch({ p_template_id: daily.id })} className="btn btn-gold mt-5">
-              {busy === "launch" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Lancer ce défi
+            <p className="mt-2 text-sm opacity-80">Réponse : {RESPONSE_LABEL[daily.response_type].toLowerCase()}</p>
+            <button type="button" disabled={!partner} onClick={() => setProposal(daily)} className="btn mt-5 bg-paper text-ink hover:opacity-90">
+              <Send className="h-4 w-4" aria-hidden /> Proposer ce défi
             </button>
           </motion.section>
         )}
 
         <div className="grid grid-cols-2 gap-3">
-          <button disabled={!partner} onClick={() => setCreating(true)} className="card flex flex-col items-start gap-2 p-4 text-left hover:border-forest/50 disabled:opacity-40">
-            <Plus className="h-5 w-5 text-forest" />
-            <span className="text-sm font-medium">Créer un défi</span>
+          <button type="button" disabled={!partner} onClick={() => setCreating(true)} className="card flex flex-col items-start gap-2 p-4 text-left hover:border-forest/50 disabled:opacity-40">
+            <Plus className="h-5 w-5 text-forest" aria-hidden />
+            <span className="text-sm font-medium text-ink">Créer un défi</span>
             <span className="text-xs text-mute">Écris le tien</span>
           </button>
-          <button disabled={!partner} onClick={() => setBrowsing(true)} className="card flex flex-col items-start gap-2 p-4 text-left hover:border-forest/50 disabled:opacity-40">
-            <Shuffle className="h-5 w-5 text-forest" />
-            <span className="text-sm font-medium">Choisir un défi</span>
+          <button type="button" disabled={!partner} onClick={() => setBrowsing(true)} className="card flex flex-col items-start gap-2 p-4 text-left hover:border-forest/50 disabled:opacity-40">
+            <Shuffle className="h-5 w-5 text-forest" aria-hidden />
+            <span className="text-sm font-medium text-ink">Choisir un défi</span>
             <span className="text-xs text-mute">{templates.length} idées</span>
           </button>
         </div>
 
-        {error && <p className="text-sm text-danger">{error}</p>}
+        {error && !proposal && !creating && <p role="alert" className="text-sm text-danger">{error}</p>}
 
         {loading ? (
-          <Loader2 className="mx-auto h-5 w-5 animate-spin text-mute" />
+          <div className="space-y-2" aria-busy="true">{[0, 1, 2].map((i) => <span key={i} className="skeleton block h-20 !rounded-[1.25rem]" />)}</div>
+        ) : loadError ? (
+          <ErrorRetry text="Impossible de charger vos défis." onRetry={() => { setLoading(true); load(); }} />
+        ) : list.length === 0 ? (
+          <EmptyState title="Aucun défi pour l'instant." text="Proposez-vous une première petite aventure, quand vous voulez." mood="curious" />
         ) : (
           <>
-            <Section title="Pour toi" items={forMe} empty="Aucun défi en attente." />
-            {toValidate.length > 0 && <Section title="À valider" items={toValidate} />}
-            <Section title="Envoyés" items={sent.filter((c) => c.status !== "completed")} empty="Lance un défi à ton favori." />
-            {history.length > 0 && <Section title="Historique" items={history.slice(0, 20)} muted />}
+            <Section title="Pour toi" items={forMe} empty="Rien en attente, profite." />
+            {toValidate.length > 0 && <Section title="Réponses reçues" items={toValidate} />}
+            <Section title="Envoyés" items={sent.filter((c) => c.status !== "completed")} empty="Lance un défi quand l'envie te prend." />
+            {history.length > 0 && <Section title="Souvenirs de défis" items={history.slice(0, 20)} muted />}
           </>
         )}
       </div>
 
       <AnimatePresence>
         {creating && <CreateSheet busy={busy === "launch"} error={error} onClose={() => setCreating(false)} onSubmit={launch} />}
-        {browsing && <BrowseSheet templates={templates} busy={busy === "launch"} onClose={() => setBrowsing(false)} onPick={(id) => launch({ p_template_id: id })} />}
+        {browsing && <BrowseSheet templates={templates} busy={busy === "launch"} onClose={() => setBrowsing(false)} onPick={(t) => { setBrowsing(false); setProposal(t); }} onRandom={(id) => launch({ p_template_id: id })} />}
+        {proposal && (
+          <BottomSheet title="Proposer ce défi" onClose={closeProposal}>
+            <p className="eyebrow">{CATEGORY_LABEL[proposal.category]} · {RESPONSE_LABEL[proposal.response_type]}</p>
+            <p className="mt-3 font-serif text-2xl leading-snug text-ink">{proposal.prompt}</p>
+            <p className="mt-3 text-sm text-mute">{partner ? `${partner.display_name} pourra l'accepter, le reporter ou en demander un autre.` : "Disponible dès que ton favori aura rejoint."}</p>
+            {error && <p role="alert" className="mt-3 text-sm text-danger">{error}</p>}
+            <button type="button" disabled={!partner || busy === "launch"} onClick={() => launch({ p_template_id: proposal.id })} className="btn btn-primary mt-5 w-full">
+              {busy === "launch" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" aria-hidden />} Envoyer le défi
+            </button>
+          </BottomSheet>
+        )}
       </AnimatePresence>
     </div>
   );
@@ -165,12 +205,12 @@ function Section({ title, items, empty, muted }: { title: string; items: Challen
         <ul className="space-y-2">
           {items.map((c) => (
             <li key={c.id}>
-              <button onClick={() => router.push(`/challenges?c=${c.id}`)} className={cn("card w-full p-4 text-left transition-colors hover:border-forest/40", muted && "opacity-75")}>
+              <button type="button" onClick={() => router.push(`/challenges?c=${c.id}`)} className={cn("card w-full p-4 text-left transition-colors hover:border-forest/40", muted && "opacity-75")}>
                 <div className="flex items-center justify-between gap-2 text-xs text-mute">
                   <span>{CATEGORY_LABEL[c.category]} · {c.created_by === userId ? `pour ${nameOf(c.assignee_id)}` : `de ${nameOf(c.created_by)}`}</span>
-                  <span className={cn("chip", c.status === "accepted" && "border-forest/50 text-forest")}>{c.validated_at ? "Validé" : STATUS_LABEL[c.status]}</span>
+                  <span className={cn("chip shrink-0", c.status === "accepted" && "border-forest/50 text-forest")}>{c.validated_at ? "Relevé ✨" : STATUS_LABEL[c.status]}</span>
                 </div>
-                <p className="mt-2 font-serif text-lg leading-snug">{c.prompt}</p>
+                <p className="mt-2 font-serif text-lg leading-snug text-ink">{c.prompt}</p>
               </button>
             </li>
           ))}
@@ -181,36 +221,25 @@ function Section({ title, items, empty, muted }: { title: string; items: Challen
 }
 
 function Sheet({ children, onClose, title }: { children: React.ReactNode; onClose: () => void; title: string }) {
-  return (
-    <motion.div className="fixed inset-0 z-40 flex items-end justify-center bg-black/70" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
-      <motion.div initial={{ y: 60 }} animate={{ y: 0 }} exit={{ y: 60 }} onClick={(e) => e.stopPropagation()} className="safe-bottom flex max-h-[88dvh] w-full max-w-2xl flex-col rounded-t-3xl border-t border-line bg-surface">
-        <div className="flex items-center justify-between p-5 pb-3">
-          <h3 className="font-serif text-2xl">{title}</h3>
-          <button onClick={onClose} aria-label="Fermer"><X className="h-5 w-5" /></button>
-        </div>
-        <div className="overflow-y-auto px-5 pb-5">{children}</div>
-      </motion.div>
-    </motion.div>
-  );
+  return <BottomSheet title={title} onClose={onClose}>{children}</BottomSheet>;
 }
 
 function CreateSheet({ onClose, onSubmit, busy, error }: { onClose: () => void; busy: boolean; error: string | null; onSubmit: (a: { p_prompt: string; p_category: ChallengeCategory; p_response_type: ResponseType; p_duration_seconds: number | null }) => void }) {
   const [prompt, setPrompt] = useState("");
   const [category, setCategory] = useState<ChallengeCategory>("complicite");
   const [rtype, setRtype] = useState<ResponseType>("any");
-  const [dur, setDur] = useState("");
   return (
     <Sheet title="Nouveau défi" onClose={onClose}>
       <form
         className="space-y-4"
-        onSubmit={(e) => { e.preventDefault(); onSubmit({ p_prompt: prompt, p_category: category, p_response_type: rtype, p_duration_seconds: dur ? Number(dur) : null }); }}
+        onSubmit={(e) => { e.preventDefault(); onSubmit({ p_prompt: prompt, p_category: category, p_response_type: rtype, p_duration_seconds: null }); }}
       >
-        <textarea className="input min-h-28" maxLength={400} placeholder="Ex. Envoie-moi une photo de ton endroit préféré dans ta ville." value={prompt} onChange={(e) => setPrompt(e.target.value)} autoFocus />
+        <textarea aria-label="Ton défi" className="input min-h-28" maxLength={400} placeholder="Ex. Envoie-moi une photo de ton endroit préféré dans ta ville." value={prompt} onChange={(e) => setPrompt(e.target.value)} autoFocus />
         <div>
           <p className="eyebrow mb-2">Catégorie</p>
           <div className="flex flex-wrap gap-2">
             {(Object.keys(CATEGORY_LABEL) as ChallengeCategory[]).map((k) => (
-              <button type="button" key={k} onClick={() => setCategory(k)} className={cn("chip", category === k && "border-forest text-forest")}>{CATEGORY_LABEL[k]}</button>
+              <button type="button" key={k} onClick={() => setCategory(k)} aria-pressed={category === k} className="chip min-h-11">{CATEGORY_LABEL[k]}</button>
             ))}
           </div>
         </div>
@@ -218,16 +247,12 @@ function CreateSheet({ onClose, onSubmit, busy, error }: { onClose: () => void; 
           <p className="eyebrow mb-2">Réponse attendue</p>
           <div className="flex flex-wrap gap-2">
             {(Object.keys(RESPONSE_LABEL) as ResponseType[]).map((k) => (
-              <button type="button" key={k} onClick={() => setRtype(k)} className={cn("chip", rtype === k && "border-forest text-forest")}>{RESPONSE_LABEL[k]}</button>
+              <button type="button" key={k} onClick={() => setRtype(k)} aria-pressed={rtype === k} className="chip min-h-11">{RESPONSE_LABEL[k]}</button>
             ))}
           </div>
         </div>
-        <div>
-          <p className="eyebrow mb-2">Durée (optionnelle, en secondes)</p>
-          <input className="input" inputMode="numeric" placeholder="ex. 30" value={dur} onChange={(e) => setDur(e.target.value.replace(/\D/g, "").slice(0, 4))} />
-        </div>
-        {error && <p className="text-sm text-danger">{error}</p>}
-        <button className="btn btn-gold w-full" disabled={busy || prompt.trim().length < 5}>
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+        <button type="submit" className="btn btn-primary w-full" disabled={busy || prompt.trim().length < 5}>
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Envoyer le défi
         </button>
       </form>
@@ -235,32 +260,36 @@ function CreateSheet({ onClose, onSubmit, busy, error }: { onClose: () => void; 
   );
 }
 
-function BrowseSheet({ templates, onClose, onPick, busy }: { templates: ChallengeTemplate[]; onClose: () => void; onPick: (id: string) => void; busy: boolean }) {
+function BrowseSheet({ templates, onClose, onPick, onRandom, busy }: { templates: ChallengeTemplate[]; onClose: () => void; onPick: (t: ChallengeTemplate) => void; onRandom: (id: string) => void; busy: boolean }) {
   const [cat, setCat] = useState<ChallengeCategory | "all">("all");
   const shown = templates.filter((t) => cat === "all" || t.category === cat);
   return (
     <Sheet title="Choisir un défi" onClose={onClose}>
       <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
-        <button onClick={() => setCat("all")} className={cn("chip shrink-0", cat === "all" && "border-forest text-forest")}>Tous</button>
+        <button type="button" onClick={() => setCat("all")} aria-pressed={cat === "all"} className="chip min-h-11 shrink-0">Tous</button>
         {(Object.keys(CATEGORY_LABEL) as ChallengeCategory[]).map((k) => (
-          <button key={k} onClick={() => setCat(k)} className={cn("chip shrink-0", cat === k && "border-forest text-forest")}>{CATEGORY_LABEL[k]}</button>
+          <button type="button" key={k} onClick={() => setCat(k)} aria-pressed={cat === k} className="chip min-h-11 shrink-0">{CATEGORY_LABEL[k]}</button>
         ))}
       </div>
       <button
+        type="button"
         disabled={busy || !shown.length}
-        onClick={() => onPick(shown[Math.floor(Math.random() * shown.length)].id)}
+        onClick={() => onRandom(shown[Math.floor(Math.random() * shown.length)].id)}
         className="btn btn-ghost mb-4 w-full"
       >
         <Shuffle className="h-4 w-4" /> Au hasard
       </button>
+      {shown.length === 0 && <EmptyState title="Aucune idée ici." text="Essaie une autre catégorie." mood="sleepy" />}
       <ul className="space-y-2">
         {shown.map((t) => (
-          <li key={t.id} className="flex items-start gap-3 rounded-2xl bg-paper/50 p-4">
-            <div className="flex-1">
-              <p className="text-[11px] text-mute">{CATEGORY_LABEL[t.category]} · {RESPONSE_LABEL[t.response_type]}{t.duration_seconds ? ` · ${t.duration_seconds} s` : ""}</p>
-              <p className="mt-1 text-sm leading-relaxed">{t.prompt}</p>
-            </div>
-            <button disabled={busy} onClick={() => onPick(t.id)} className="rounded-full bg-forest p-2 text-paper" aria-label="Envoyer ce défi"><Send className="h-4 w-4" /></button>
+          <li key={t.id}>
+            <button type="button" disabled={busy} onClick={() => onPick(t)} className="card flex w-full items-start gap-3 p-4 text-left !shadow-none hover:border-forest/50">
+              <span className="flex-1">
+                <span className="block text-xs text-mute">{CATEGORY_LABEL[t.category]} · {RESPONSE_LABEL[t.response_type]}</span>
+                <span className="mt-1 block text-sm leading-relaxed text-ink">{t.prompt}</span>
+              </span>
+              <Send className="mt-1 h-4 w-4 shrink-0 text-forest" aria-hidden />
+            </button>
           </li>
         ))}
       </ul>
@@ -278,6 +307,7 @@ function ChallengeDetail({ id, initial, onBack, onChanged }: { id: string; initi
   const [error, setError] = useState<string | null>(null);
   const [answer, setAnswer] = useState("");
   const [lightbox, setLightbox] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState(false);
 
   const load = useCallback(async () => {
     const [{ data: ch }, { data: ev }] = await Promise.all([
@@ -285,6 +315,7 @@ function ChallengeDetail({ id, initial, onBack, onChanged }: { id: string; initi
       supabase.from("challenge_events").select("*").eq("challenge_id", id).order("created_at"),
     ]);
     setC(ch as Challenge);
+    setNotFound(!ch);
     setEvents((ev ?? []) as ChallengeEvent[]);
   }, [id, supabase]);
 
@@ -356,21 +387,21 @@ function ChallengeDetail({ id, initial, onBack, onChanged }: { id: string; initi
   return (
     <div className="h-full overflow-y-auto pb-8">
       <header className="safe-top flex items-center gap-3 px-4 py-4">
-        <button onClick={onBack} className="rounded-full p-2 hover:bg-white/5" aria-label="Retour"><ArrowLeft className="h-5 w-5" /></button>
+        <button type="button" onClick={onBack} className="flex h-11 w-11 items-center justify-center rounded-full text-ink hover:bg-surface-2" aria-label="Retour aux défis"><ArrowLeft className="h-5 w-5" /></button>
         <p className="eyebrow">Défi {c ? `· ${CATEGORY_LABEL[c.category]}` : ""}</p>
       </header>
-      {!c ? (
-        <Loader2 className="mx-auto mt-10 h-6 w-6 animate-spin text-mute" />
+      {!c && notFound ? (
+        <EmptyState title="Défi introuvable." text="Il a peut-être été remplacé." mood="sad" action={<button type="button" onClick={onBack} className="btn btn-ghost">Retour aux défis</button>} />
+      ) : !c ? (
+        <div className="space-y-3 px-5" aria-busy="true"><span className="skeleton block h-44 !rounded-[1.25rem]" /><span className="skeleton block h-11 w-2/3" /></div>
       ) : (
         <div className="space-y-6 px-5">
-          <section className="rounded-3xl border border-forest/40 bg-gradient-to-br from-surface to-paper p-6">
+          <section className="card p-6">
             <p className="text-xs text-mute">{isCreator ? `Pour ${nameOf(c.assignee_id)}` : `De ${nameOf(c.created_by)}`} · {dateTime(c.created_at)}</p>
-            <p className="mt-3 font-serif text-3xl leading-snug">{c.prompt}</p>
+            <p className="mt-3 font-serif text-3xl leading-snug text-ink">{c.prompt}</p>
             <div className="mt-4 flex flex-wrap gap-2">
-              <span className="chip border-forest/50 text-forest">{c.validated_at ? "Validé ✨" : STATUS_LABEL[c.status]}</span>
-              <span className="chip">{RESPONSE_LABEL[c.response_type]}</span>
-              {c.duration_seconds && <span className="chip"><Timer className="h-3 w-3" /> {c.duration_seconds} s</span>}
-              {c.status === "postponed" && c.postponed_until && <span className="chip"><Clock className="h-3 w-3" /> jusqu&apos;au {dateTime(c.postponed_until)}</span>}
+              <span className="chip border-forest/50 text-forest">{c.validated_at ? "Relevé ✨" : c.status === "postponed" ? "Gardé pour plus tard" : STATUS_LABEL[c.status]}</span>
+              <span className="chip">Réponse : {RESPONSE_LABEL[c.response_type].toLowerCase()}</span>
             </div>
           </section>
 
@@ -378,29 +409,30 @@ function ChallengeDetail({ id, initial, onBack, onChanged }: { id: string; initi
           <div className="flex flex-wrap gap-2">
             {isAssignee && ["proposed", "postponed"].includes(c.status) && (
               <>
-                <button className="btn btn-gold" disabled={!!busy} onClick={() => act("accept")}><Check className="h-4 w-4" /> Accepter</button>
-                <button className="btn btn-ghost" disabled={!!busy} onClick={() => act("replace")}><RefreshCw className="h-4 w-4" /> Un autre</button>
+                <button type="button" className="btn btn-primary" disabled={!!busy} onClick={() => act("accept")}><Check className="h-4 w-4" aria-hidden /> Accepter</button>
+                <button type="button" className="btn btn-ghost" disabled={!!busy} onClick={() => act("replace")}><RefreshCw className="h-4 w-4" aria-hidden /> Un autre</button>
               </>
             )}
             {isAssignee && ["proposed", "accepted"].includes(c.status) && (
-              <button className="btn btn-ghost" disabled={!!busy} onClick={() => act("postpone", new Date(Date.now() + 86400000).toISOString())}><Clock className="h-4 w-4" /> Demain</button>
+              <button type="button" className="btn btn-ghost" disabled={!!busy} onClick={() => act("postpone")}><Clock className="h-4 w-4" aria-hidden /> Plus tard</button>
             )}
             {isAssignee && ["proposed", "postponed", "accepted"].includes(c.status) && (
-              <button className="btn btn-ghost" disabled={!!busy} onClick={() => act("decline")}><X className="h-4 w-4" /> Refuser</button>
+              <button type="button" className="btn btn-ghost" disabled={!!busy} onClick={() => act("decline")}><X className="h-4 w-4" aria-hidden /> Pas pour moi</button>
             )}
-            {isAssignee && c.status === "declined" && <button className="btn btn-ghost" disabled={!!busy} onClick={() => act("reopen")}>Rouvrir</button>}
+            {isAssignee && c.status === "declined" && <button type="button" className="btn btn-ghost" disabled={!!busy} onClick={() => act("reopen")}>Rouvrir</button>}
             {isAssignee && c.status === "accepted" && (
-              <button className="btn btn-gold" disabled={!!busy || responses.length === 0} onClick={() => act("complete")} title={responses.length ? "" : "Réponds d'abord"}>
-                <Check className="h-4 w-4" /> J&apos;ai terminé
+              <button type="button" className="btn btn-primary" disabled={!!busy || responses.length === 0} onClick={() => act("complete")} title={responses.length ? "" : "Réponds d'abord"}>
+                <Check className="h-4 w-4" aria-hidden /> J&apos;ai terminé
               </button>
             )}
             {isCreator && c.status === "completed" && !c.validated_at && (
-              <button className="btn btn-gold" disabled={!!busy} onClick={() => act("validate")}><Sparkles className="h-4 w-4" /> Valider</button>
+              <button type="button" className="btn btn-primary" disabled={!!busy} onClick={() => act("validate")}><Sparkles className="h-4 w-4" aria-hidden /> Bien reçu</button>
             )}
-            {c.validated_at && busy !== "kept" && <button className="btn btn-ghost" onClick={keepAsMoment}>Garder dans nos moments</button>}
+            {c.validated_at && busy !== "kept" && <button type="button" className="btn btn-ghost" onClick={keepAsMoment}>Garder dans nos moments</button>}
             {busy && busy !== "kept" && <Loader2 className="h-5 w-5 animate-spin self-center text-mute" />}
           </div>
-          {error && <p className="text-sm text-danger">{error}</p>}
+          {busy === "kept" && <p role="status" className="text-sm text-forest">Ajouté à vos moments.</p>}
+          {error && <p role="alert" className="text-sm text-danger">{error}</p>}
 
           {/* Respond */}
           {isAssignee && (c.status === "accepted" || c.status === "completed") && (
@@ -408,8 +440,8 @@ function ChallengeDetail({ id, initial, onBack, onChanged }: { id: string; initi
               <p className="eyebrow">Ta réponse</p>
               {(c.response_type === "text" || c.response_type === "any") && (
                 <div className="flex gap-2">
-                  <input className="input" placeholder="Écris ta réponse…" value={answer} onChange={(e) => setAnswer(e.target.value)} maxLength={2000} />
-                  <button disabled={!answer.trim() || busy === "respond"} onClick={() => respond({ body: answer.trim() })} className="rounded-full bg-forest px-4 text-paper" aria-label="Envoyer"><Send className="h-4 w-4" /></button>
+                  <input className="input" aria-label="Ta réponse" placeholder="Écris ta réponse…" value={answer} onChange={(e) => setAnswer(e.target.value)} maxLength={2000} />
+                  <button disabled={!answer.trim() || busy === "respond"} onClick={() => respond({ body: answer.trim() })} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-forest text-on-forest disabled:opacity-45" aria-label="Envoyer ma réponse"><Send className="h-4 w-4" /></button>
                 </div>
               )}
               <div className="flex items-center gap-2">
@@ -419,7 +451,7 @@ function ChallengeDetail({ id, initial, onBack, onChanged }: { id: string; initi
                     <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => respondFile(e.target.files?.[0])} />
                   </label>
                 )}
-                {(c.response_type === "audio" || c.response_type === "any") && <AudioRecorder onDone={respondAudio} maxSeconds={c.duration_seconds ? Math.max(c.duration_seconds, 10) : 300} />}
+                {(c.response_type === "audio" || c.response_type === "any") && <AudioRecorder onDone={respondAudio} />}
                 {busy === "respond" && <Loader2 className="h-4 w-4 animate-spin text-mute" />}
               </div>
             </section>
@@ -431,11 +463,11 @@ function ChallengeDetail({ id, initial, onBack, onChanged }: { id: string; initi
             <ol className="relative space-y-4 border-l border-line pl-5">
               {events.map((e) => (
                 <li key={e.id} className="relative">
-                  <span className={cn("absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full", e.type === "response" ? "bg-forest" : "bg-line")} />
+                  <span aria-hidden className={cn("absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full", e.type === "response" ? "bg-forest" : "bg-line")} />
                   <p className="text-xs text-mute">
                     <span className="text-ink">{nameOf(e.actor_id)}</span> {e.type === "response" ? "a répondu" : EVENT_LABEL[e.type] ?? e.type} · {dateTime(e.created_at)}
                   </p>
-                  {e.body && <p className="mt-1.5 rounded-2xl bg-surface px-4 py-2.5 text-sm">{e.body}</p>}
+                  {e.body && <p className="mt-1.5 whitespace-pre-wrap break-words rounded-2xl border border-line bg-surface px-4 py-2.5 text-sm text-ink">{e.body}</p>}
                   {e.media_id && <MediaResponse id={e.media_id} onOpen={setLightbox} />}
                 </li>
               ))}
@@ -456,7 +488,7 @@ function MediaResponse({ id, onOpen }: { id: string; onOpen: (u: string) => void
   if (!kind) return null;
   return (
     <div className="mt-2 max-w-xs">
-      {kind === "image" ? <MediaImage id={id} onOpen={onOpen} /> : kind === "audio" ? <div className="rounded-2xl bg-surface px-3"><AudioPlayer id={id} /></div> : null}
+      {kind === "image" ? <MediaImage id={id} onOpen={onOpen} /> : kind === "audio" ? <div className="rounded-2xl border border-line bg-surface px-3 text-ink"><AudioPlayer id={id} /></div> : null}
     </div>
   );
 }

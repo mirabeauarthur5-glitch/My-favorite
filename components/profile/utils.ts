@@ -143,7 +143,7 @@ export function classifyAuthError(message: string, status?: number): LoginError 
 
 export const LOGIN_MESSAGES: Record<LoginError, string> = {
   invalid_email: "Cette adresse e-mail ne semble pas valide.",
-  not_authorized: "Cette adresse ne fait pas partie de cet espace. Seules les deux adresses invitées peuvent entrer.",
+  not_authorized: "Si cette adresse fait partie de l'espace, un code vient d'y être envoyé.",
   rate_limited: "Trop de tentatives. Patiente une minute, puis réessaie.",
   wrong_code: "Ce code ne correspond pas. Vérifie les chiffres reçus.",
   expired: "Ce code a expiré. Demande-en un nouveau.",

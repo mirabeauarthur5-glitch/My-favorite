@@ -1,15 +1,20 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Gift, Hourglass, Loader2, Mail, Plus, X, Camera, Mic, Ban, Check, Eye } from "lucide-react";
+import { Gift, Hourglass, Loader2, Mail, Plus, X, Camera, Mic, Ban, Check, Eye, Pencil, VenetianMask } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useSession } from "@/components/session";
 import { PageHeader } from "@/components/PageHeader";
+import { EmptyState } from "@/components/Mascot";
 import { AudioPlayer, Lightbox, MediaImage } from "@/components/media";
 import { AudioRecorder } from "@/components/AudioRecorder";
+import { BottomSheet, ErrorRetry, SCRIM } from "@/components/chat/BottomSheet";
 import { uploadMedia, computeWaveform } from "@/lib/media";
 import { cn, countdown, dateTime } from "@/lib/format";
-import type { Surprise } from "@/lib/types";
+import type { Surprise as BaseSurprise } from "@/lib/types";
+
+/** `anonymous` est ajouté par la migration 20261201000400_albums_surprises.sql */
+type Surprise = BaseSurprise & { anonymous?: boolean };
 
 const KIND: Record<Surprise["kind"], { label: string; hint: string }> = {
   note: { label: "Petit mot", hint: "Quelques mots, tout de suite" },
@@ -18,7 +23,24 @@ const KIND: Record<Surprise["kind"], { label: string; hint: string }> = {
   surprise: { label: "Surprise", hint: "Le contenu reste caché jusqu'à l'ouverture" },
 };
 
+/** Formules espiègles quand l'expéditeur·rice reste anonyme. */
+const ANON_FROM = [
+  "de… quelqu'un qui pense fort à toi",
+  "d'un admirateur très discret",
+  "de ton fan numéro un (mystère)",
+  "d'une personne qui te connaît par cœur",
+];
+function anonFrom(id: string) {
+  let h = 0;
+  for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return ANON_FROM[h % ANON_FROM.length];
+}
+
 type Upcoming = { id: string; kind: Surprise["kind"]; available_at: string };
+
+function isScheduled(s: Surprise) {
+  return !s.cancelled_at && !s.opened_at && new Date(s.available_at).getTime() > Date.now();
+}
 
 export default function SurprisesPage() {
   const supabase = supabaseBrowser();
@@ -26,30 +48,38 @@ export default function SurprisesPage() {
   const [items, setItems] = useState<Surprise[]>([]);
   const [upcoming, setUpcoming] = useState<Upcoming[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [creating, setCreating] = useState(false);
   const [opened, setOpened] = useState<Surprise | null>(null);
+  const [viewing, setViewing] = useState<Surprise | null>(null);
+  const [editing, setEditing] = useState<Surprise | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
   const [, tick] = useState(0);
 
+  const flash = (m: string) => { setToast(m); setTimeout(() => setToast(null), 2600); };
+
   const load = useCallback(async () => {
-    const [{ data }, { data: up }] = await Promise.all([
+    const [{ data, error }, { data: up }] = await Promise.all([
       supabase.from("surprises").select("*").order("available_at", { ascending: false }).limit(200),
       supabase.rpc("upcoming_surprises"),
     ]);
-    setItems((data ?? []) as Surprise[]);
-    setUpcoming((up ?? []) as Upcoming[]);
+    if (error) setLoadError(true);
+    else {
+      setLoadError(false);
+      setItems((data ?? []) as Surprise[]);
+      setUpcoming((up ?? []) as Upcoming[]);
+    }
     setLoading(false);
   }, [supabase]);
 
   useEffect(() => {
     load();
     const ch = supabase.channel("surprises").on("postgres_changes", { event: "*", schema: "public", table: "surprises" }, load).subscribe();
-    const t = setInterval(() => {
-      tick((n) => n + 1);
-    }, 30000);
+    const t = setInterval(() => tick((n) => n + 1), 30000);
     return () => { supabase.removeChannel(ch); clearInterval(t); };
   }, [load, supabase]);
 
-  // Refresh when the next upcoming surprise becomes available
+  // Rafraîchir quand la prochaine surprise devient disponible
   useEffect(() => {
     if (!upcoming.length) return;
     const ms = new Date(upcoming[0].available_at).getTime() - Date.now();
@@ -68,9 +98,11 @@ export default function SurprisesPage() {
   }
 
   async function cancel(s: Surprise) {
-    if (!confirm("Annuler cet envoi ?")) return;
+    if (!confirm("Annuler cet envoi ? Ton favori ne la recevra pas.")) return;
     const { error } = await supabase.rpc("cancel_surprise", { p_id: s.id });
-    if (error) alert(error.message);
+    if (error) flash("Annulation impossible : elle a peut-être déjà été ouverte.");
+    else flash("Envoi annulé");
+    setViewing(null);
     load();
   }
 
@@ -79,25 +111,37 @@ export default function SurprisesPage() {
   const sealed = received.filter((s) => !s.opened_at);
 
   return (
-    <div className="h-full overflow-y-auto pb-24">
+    <div className="h-full overflow-y-auto pb-8">
       <PageHeader
         eyebrow="Attentions"
-        title="Surprises"
-        right={<button disabled={!partner} onClick={() => setCreating(true)} className="btn btn-gold !px-4 !py-2"><Plus className="h-4 w-4" /> Préparer</button>}
+        title="Nos surprises."
+        right={<button type="button" disabled={!partner} onClick={() => setCreating(true)} className="btn btn-primary !px-4"><Plus className="h-4 w-4" aria-hidden /> Préparer</button>}
       />
       <div className="space-y-8 px-5">
         {loading ? (
-          <Loader2 className="mx-auto mt-10 h-6 w-6 animate-spin text-mute" />
+          <div className="space-y-3" aria-busy="true" aria-label="Chargement">
+            <div className="grid grid-cols-2 gap-3">{[0, 1].map((i) => <span key={i} className="skeleton block aspect-[4/3] !rounded-[1.25rem]" />)}</div>
+            {[0, 1].map((i) => <span key={i} className="skeleton block h-20 !rounded-[1.25rem]" />)}
+          </div>
+        ) : loadError ? (
+          <ErrorRetry text="Impossible de charger vos surprises." onRetry={() => { setLoading(true); load(); }} />
+        ) : received.length === 0 && sent.length === 0 && upcoming.length === 0 ? (
+          <EmptyState
+            title="Aucune surprise pour l'instant."
+            text="Un petit mot, une lettre, un message qui arrive plus tard… à toi de jouer."
+            mood="happy"
+            action={partner ? <button type="button" onClick={() => setCreating(true)} className="btn btn-primary"><Gift className="h-4 w-4" aria-hidden /> Préparer une surprise</button> : undefined}
+          />
         ) : (
           <>
             {upcoming.length > 0 && (
-              <section className="rounded-3xl border border-forest/30 bg-surface p-5">
-                <p className="eyebrow flex items-center gap-2"><Hourglass className="h-3.5 w-3.5" /> En chemin pour toi</p>
+              <section className="card-hero p-5">
+                <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] opacity-80"><Hourglass className="h-3.5 w-3.5" aria-hidden /> En chemin pour toi</p>
                 <ul className="mt-3 space-y-2">
                   {upcoming.map((u) => (
                     <li key={u.id} className="flex items-center justify-between text-sm">
                       <span>{KIND[u.kind].label}</span>
-                      <span className="text-forest">{countdown(u.available_at)}</span>
+                      <span className="opacity-80">{countdown(u.available_at)}</span>
                     </li>
                   ))}
                 </ul>
@@ -112,20 +156,22 @@ export default function SurprisesPage() {
                 <div className="grid grid-cols-2 gap-3">
                   {received.map((s) => (
                     <motion.button
+                      type="button"
                       key={s.id}
                       whileTap={{ scale: 0.97 }}
                       onClick={() => open(s)}
+                      aria-label={s.opened_at ? `Relire : ${s.title}` : "Ouvrir la surprise"}
                       className={cn(
-                        "relative flex aspect-[4/3] flex-col justify-between overflow-hidden rounded-2xl border p-4 text-left",
-                        s.opened_at ? "border-line bg-surface" : "border-forest/60 bg-gradient-to-br from-forest/20 to-surface"
+                        "relative flex aspect-[4/3] flex-col justify-between overflow-hidden rounded-[1.25rem] border p-4 text-left",
+                        s.opened_at ? "border-line bg-surface text-ink" : "border-forest bg-forest text-on-forest"
                       )}
                     >
-                      {s.opened_at ? <Mail className="h-5 w-5 text-mute" /> : <Gift className="h-6 w-6 text-forest" />}
+                      {s.opened_at ? <Mail className="h-5 w-5 text-mute" aria-hidden /> : <Gift className="h-6 w-6" aria-hidden />}
                       <div>
-                        <p className="text-[10px] uppercase tracking-[0.15em] text-mute">{KIND[s.kind].label}</p>
-                        <p className="mt-1 line-clamp-2 font-serif text-lg leading-tight">{s.opened_at || s.kind !== "surprise" ? s.title : "À ouvrir…"}</p>
+                        <p className={cn("text-xs uppercase tracking-[0.12em]", s.opened_at ? "text-mute" : "opacity-80")}>{KIND[s.kind].label}</p>
+                        <p className="mt-1 line-clamp-2 break-words font-serif text-lg leading-tight">{s.opened_at || s.kind !== "surprise" ? s.title : "À ouvrir…"}</p>
                       </div>
-                      {!s.opened_at && <span className="absolute right-3 top-3 h-2 w-2 animate-pulse rounded-full bg-forest" />}
+                      {!s.opened_at && <span className="absolute right-3 top-3 h-2 w-2 animate-pulse rounded-full bg-gold-soft" aria-hidden />}
                     </motion.button>
                   ))}
                 </div>
@@ -139,19 +185,22 @@ export default function SurprisesPage() {
               ) : (
                 <ul className="space-y-2">
                   {sent.map((s) => {
-                    const scheduled = new Date(s.available_at).getTime() > Date.now();
+                    const scheduled = isScheduled(s);
                     return (
-                      <li key={s.id} className={cn("card flex items-center gap-3 p-4", s.cancelled_at && "opacity-50")}>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-[10px] uppercase tracking-[0.15em] text-mute">{KIND[s.kind].label}</p>
-                          <p className="truncate font-serif text-lg">{s.title}</p>
-                          <p className="mt-0.5 flex items-center gap-1 text-xs text-mute">
-                            {s.cancelled_at ? <><Ban className="h-3 w-3" /> Annulée</> : s.opened_at ? <><Eye className="h-3 w-3 text-forest" /> Ouverte {dateTime(s.opened_at)}</> : scheduled ? <><Hourglass className="h-3 w-3" /> Livraison {countdown(s.available_at)}</> : <><Check className="h-3 w-3" /> Livrée, pas encore ouverte</>}
-                          </p>
-                        </div>
-                        {!s.cancelled_at && !s.opened_at && (
-                          <button onClick={() => cancel(s)} className="text-xs text-mute hover:text-danger">Annuler</button>
-                        )}
+                      <li key={s.id}>
+                        <button type="button" onClick={() => setViewing(s)} className={cn("card flex w-full items-center gap-3 p-4 text-left hover:border-forest/50", s.cancelled_at && "opacity-60")}>
+                          <div className="min-w-0 flex-1">
+                            <p className="flex items-center gap-1.5 text-xs uppercase tracking-[0.12em] text-mute">
+                              {KIND[s.kind].label}
+                              {s.anonymous && <><span aria-hidden>·</span><VenetianMask className="h-3.5 w-3.5" aria-hidden /> anonyme</>}
+                            </p>
+                            <p className="truncate font-serif text-lg text-ink">{s.title}</p>
+                            <p className="mt-0.5 flex items-center gap-1 text-xs text-mute">
+                              {s.cancelled_at ? <><Ban className="h-3 w-3" aria-hidden /> Annulée</> : s.opened_at ? <><Eye className="h-3 w-3 text-forest" aria-hidden /> Ouverte {dateTime(s.opened_at)}</> : scheduled ? <><Hourglass className="h-3 w-3" aria-hidden /> Programmée · {dateTime(s.available_at)}</> : <><Check className="h-3 w-3" aria-hidden /> Livrée, pas encore ouverte</>}
+                            </p>
+                          </div>
+                          {scheduled && <span className="chip shrink-0">Modifier</span>}
+                        </button>
                       </li>
                     );
                   })}
@@ -163,38 +212,94 @@ export default function SurprisesPage() {
       </div>
 
       <AnimatePresence>
-        {creating && <CreateSurprise onClose={() => setCreating(false)} onCreated={load} />}
-        {opened && <Reveal s={opened} onClose={() => setOpened(null)} />}
+        {creating && <CreateSurprise onClose={() => setCreating(false)} onCreated={() => { load(); flash("Surprise envoyée"); }} />}
       </AnimatePresence>
+      <AnimatePresence>
+        {viewing && (
+          <SentDetail
+            s={viewing}
+            onClose={() => setViewing(null)}
+            onEdit={() => { setEditing(viewing); setViewing(null); }}
+            onCancel={() => cancel(viewing)}
+          />
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {editing && <EditSurprise s={editing} onClose={() => setEditing(null)} onSaved={() => { load(); flash("Surprise modifiée"); }} />}
+      </AnimatePresence>
+      <AnimatePresence>{opened && <Reveal s={opened} onClose={() => setOpened(null)} />}</AnimatePresence>
+      {toast && <div role="status" className="fixed bottom-28 left-1/2 z-50 -translate-x-1/2 rounded-full border border-line bg-surface px-4 py-2 text-sm text-ink shadow-lg">{toast}</div>}
     </div>
+  );
+}
+
+function SurpriseMedia({ mediaId, onOpen }: { mediaId: string; onOpen: (u: string) => void }) {
+  const [kind, setKind] = useState<string | null>(null);
+  useEffect(() => {
+    supabaseBrowser().from("media_assets").select("kind").eq("id", mediaId).maybeSingle().then(({ data }) => setKind(data?.kind ?? null));
+  }, [mediaId]);
+  if (kind === "image") return <div className="mt-5"><MediaImage id={mediaId} onOpen={onOpen} /></div>;
+  if (kind === "audio") return <div className="mt-5 rounded-2xl border border-line bg-surface px-3 text-ink"><AudioPlayer id={mediaId} /></div>;
+  return null;
+}
+
+/** Vue expéditeur·rice : relire, modifier (si programmée) ou annuler. */
+function SentDetail({ s, onClose, onEdit, onCancel }: { s: Surprise; onClose: () => void; onEdit: () => void; onCancel: () => void }) {
+  const { nameOf } = useSession();
+  const [lightbox, setLightbox] = useState<string | null>(null);
+  const scheduled = isScheduled(s);
+  return (
+    <BottomSheet title={KIND[s.kind].label} onClose={onClose}>
+      <p className="text-sm text-mute">
+        Pour {nameOf(s.recipient_id)}
+        {s.anonymous && " · en anonyme"} · {scheduled ? `livraison le ${dateTime(s.available_at)}` : `livrée le ${dateTime(s.available_at)}`}
+      </p>
+      <h3 className="mt-3 break-words font-serif text-2xl leading-tight text-ink">{s.title}</h3>
+      {s.body && <p className={cn("mt-3 whitespace-pre-wrap break-words leading-relaxed text-ink", s.kind === "letter" ? "font-serif text-lg" : "text-[15px]")}>{s.body}</p>}
+      {s.media_id && <SurpriseMedia mediaId={s.media_id} onOpen={setLightbox} />}
+      {scheduled && (
+        <div className="mt-6 flex flex-wrap gap-2">
+          <button type="button" onClick={onEdit} className="btn btn-primary flex-1"><Pencil className="h-4 w-4" aria-hidden /> Modifier</button>
+          <button type="button" onClick={onCancel} className="btn btn-ghost flex-1 text-danger"><Ban className="h-4 w-4" aria-hidden /> Annuler l&apos;envoi</button>
+        </div>
+      )}
+      {!scheduled && !s.cancelled_at && !s.opened_at && (
+        <button type="button" onClick={onCancel} className="btn btn-ghost mt-6 w-full text-danger"><Ban className="h-4 w-4" aria-hidden /> Annuler l&apos;envoi</button>
+      )}
+      <Lightbox url={lightbox} onClose={() => setLightbox(null)} />
+    </BottomSheet>
   );
 }
 
 function Reveal({ s, onClose }: { s: Surprise; onClose: () => void }) {
   const { nameOf } = useSession();
   const [lightbox, setLightbox] = useState<string | null>(null);
-  const [kind, setKind] = useState<string | null>(null);
   useEffect(() => {
-    if (s.media_id) supabaseBrowser().from("media_assets").select("kind").eq("id", s.media_id).maybeSingle().then(({ data }) => setKind(data?.kind ?? null));
-  }, [s.media_id]);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  const from = s.anonymous ? anonFrom(s.id) : `de ${nameOf(s.sender_id)}`;
   return (
-    <motion.div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-5" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
+    <motion.div className={cn("fixed inset-0 z-50 flex items-center justify-center p-5", SCRIM)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
       <motion.div
-        initial={{ scale: 0.85, rotateX: 25, opacity: 0 }}
-        animate={{ scale: 1, rotateX: 0, opacity: 1 }}
-        transition={{ type: "spring", damping: 18 }}
+        role="dialog"
+        aria-modal="true"
+        aria-label={s.title}
+        initial={{ scale: 0.9, opacity: 0, y: 12 }}
+        animate={{ scale: 1, opacity: 1, y: 0 }}
+        transition={{ type: "spring", damping: 20, stiffness: 220 }}
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-3xl border border-forest/50 bg-ink p-7 text-paper shadow-2xl"
+        className="card max-h-[85dvh] w-full max-w-md overflow-y-auto p-7"
       >
-        <div className="flex items-start justify-between">
-          <p className="text-[10px] uppercase tracking-[0.22em] text-[#8a7350]">{KIND[s.kind].label} · de {nameOf(s.sender_id)}</p>
-          <button onClick={onClose} aria-label="Fermer" className="text-paper/50"><X className="h-5 w-5" /></button>
+        <div className="flex items-start justify-between gap-3">
+          <p className="eyebrow">{KIND[s.kind].label} · {from}</p>
+          <button type="button" onClick={onClose} aria-label="Fermer" className="-mr-3 -mt-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-mute hover:text-ink"><X className="h-5 w-5" /></button>
         </div>
-        <h3 className="mt-3 font-serif text-3xl leading-tight">{s.title}</h3>
-        {s.body && <p className={cn("mt-4 whitespace-pre-wrap leading-relaxed", s.kind === "letter" ? "font-serif text-xl" : "text-[15px]")}>{s.body}</p>}
-        {s.media_id && kind === "image" && <div className="mt-5"><MediaImage id={s.media_id} onOpen={setLightbox} /></div>}
-        {s.media_id && kind === "audio" && <div className="mt-5 rounded-2xl bg-paper px-3 text-ink"><AudioPlayer id={s.media_id} /></div>}
-        <p className="mt-6 text-right font-serif text-sm italic text-paper/50">{dateTime(s.available_at)}</p>
+        <h3 className="mt-3 break-words font-serif text-3xl leading-tight text-ink">{s.title}</h3>
+        {s.body && <p className={cn("mt-4 whitespace-pre-wrap break-words leading-relaxed text-ink", s.kind === "letter" ? "font-serif text-xl" : "text-[15px]")}>{s.body}</p>}
+        {s.media_id && <SurpriseMedia mediaId={s.media_id} onOpen={setLightbox} />}
+        <p className="mt-6 text-right font-serif text-sm italic text-mute">{dateTime(s.available_at)}</p>
       </motion.div>
       <Lightbox url={lightbox} onClose={() => setLightbox(null)} />
     </motion.div>
@@ -206,6 +311,27 @@ function toLocalInput(d: Date) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+function AnonymousToggle({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={value}
+      onClick={() => onChange(!value)}
+      className="flex min-h-12 w-full items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 text-left"
+    >
+      <VenetianMask className={cn("h-5 w-5 shrink-0", value ? "text-forest" : "text-mute")} aria-hidden />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm text-ink">Envoyer en anonyme</span>
+        <span className="block text-xs text-mute">Ton prénom restera un mystère à l&apos;ouverture</span>
+      </span>
+      <span className={cn("relative h-6 w-11 shrink-0 rounded-full transition-colors", value ? "bg-forest" : "bg-line")} aria-hidden>
+        <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform", value ? "translate-x-5" : "translate-x-0.5")} />
+      </span>
+    </button>
+  );
+}
+
 function CreateSurprise({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
   const { partner } = useSession();
   const [kind, setKind] = useState<Surprise["kind"]>("note");
@@ -213,6 +339,7 @@ function CreateSurprise({ onClose, onCreated }: { onClose: () => void; onCreated
   const [body, setBody] = useState("");
   const [when, setWhen] = useState<"now" | "later">("now");
   const [at, setAt] = useState(() => toLocalInput(new Date(Date.now() + 86400000)));
+  const [anonymous, setAnonymous] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [audio, setAudio] = useState<{ blob: Blob; ms: number } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -241,8 +368,9 @@ function CreateSurprise({ onClose, onCreated }: { onClose: () => void; onCreated
         body: body.trim() || null,
         media_id,
         available_at: available.toISOString(),
+        anonymous,
       });
-      if (error) throw new Error(error.message);
+      if (error) throw new Error("Envoi impossible pour le moment");
       onCreated();
       onClose();
     } catch (err) {
@@ -253,42 +381,82 @@ function CreateSurprise({ onClose, onCreated }: { onClose: () => void; onCreated
   }
 
   return (
-    <motion.div className="fixed inset-0 z-40 flex items-end justify-center bg-black/70" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
-      <motion.form onSubmit={send} initial={{ y: 60 }} animate={{ y: 0 }} exit={{ y: 60 }} onClick={(e) => e.stopPropagation()} className="safe-bottom max-h-[92dvh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-t-3xl border-t border-line bg-surface p-5">
-        <div className="flex items-center justify-between">
-          <h3 className="font-serif text-2xl">Préparer une surprise</h3>
-          <button type="button" onClick={onClose} aria-label="Fermer"><X className="h-5 w-5" /></button>
-        </div>
-        <div className="grid grid-cols-2 gap-2">
+    <BottomSheet title="Préparer une surprise" onClose={onClose} as="form" onSubmit={send}>
+      <div className="space-y-4">
+        <div className="grid grid-cols-2 gap-2" role="group" aria-label="Type">
           {(Object.keys(KIND) as Surprise["kind"][]).map((k) => (
-            <button type="button" key={k} onClick={() => setKind(k)} className={cn("rounded-2xl border p-3 text-left", kind === k ? "border-forest" : "border-line")}>
-              <p className={cn("text-sm font-medium", kind === k && "text-forest")}>{KIND[k].label}</p>
-              <p className="mt-0.5 text-[11px] text-mute">{KIND[k].hint}</p>
+            <button type="button" key={k} aria-pressed={kind === k} onClick={() => setKind(k)} className={cn("rounded-2xl border p-3 text-left", kind === k ? "border-forest bg-forest text-on-forest" : "border-line bg-surface")}>
+              <p className={cn("text-sm font-medium", kind !== k && "text-ink")}>{KIND[k].label}</p>
+              <p className={cn("mt-0.5 text-xs", kind === k ? "opacity-80" : "text-mute")}>{KIND[k].hint}</p>
             </button>
           ))}
         </div>
-        <input className="input" placeholder="Titre" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} />
-        <textarea className={cn("input", kind === "letter" ? "min-h-48 font-serif text-lg" : "min-h-24")} placeholder={kind === "letter" ? "Mon cher favori…" : "Ton message"} value={body} onChange={(e) => setBody(e.target.value)} maxLength={kind === "letter" ? 10000 : 2000} />
+        <input className="input" aria-label="Titre" placeholder="Titre" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} />
+        <textarea aria-label="Message" className={cn("input", kind === "letter" ? "min-h-48 font-serif text-lg" : "min-h-24")} placeholder={kind === "letter" ? "Mon cher favori…" : "Ton message"} value={body} onChange={(e) => setBody(e.target.value)} maxLength={kind === "letter" ? 10000 : 2000} />
         <div className="flex items-center gap-2">
           <label className={cn("btn btn-ghost cursor-pointer", file && "border-forest text-forest")}>
-            <Camera className="h-4 w-4" /> {file ? "Photo ✓" : "Photo"}
+            <Camera className="h-4 w-4" aria-hidden /> {file ? "Photo ✓" : "Photo"}
             <input type="file" accept="image/*" hidden onChange={(e) => { setFile(e.target.files?.[0] ?? null); setAudio(null); }} />
           </label>
           <span className={cn("flex items-center rounded-full border px-1", audio ? "border-forest text-forest" : "border-line")}>
-            {audio ? <span className="flex items-center gap-1 px-3 py-2 text-sm"><Mic className="h-4 w-4" /> Audio ✓</span> : <AudioRecorder onDone={(blob, ms) => { setAudio({ blob, ms }); setFile(null); }} />}
+            {audio ? <span className="flex min-h-11 items-center gap-1 px-3 text-sm"><Mic className="h-4 w-4" aria-hidden /> Audio ✓</span> : <AudioRecorder onDone={(blob, ms) => { setAudio({ blob, ms }); setFile(null); }} />}
           </span>
         </div>
+        <AnonymousToggle value={anonymous} onChange={setAnonymous} />
         <div>
           <p className="eyebrow mb-2">Livraison</p>
           <div className="flex gap-2">
-            <button type="button" disabled={kind === "delayed"} onClick={() => setWhen("now")} className={cn("chip", when === "now" && "border-forest text-forest")}>Maintenant</button>
-            <button type="button" onClick={() => setWhen("later")} className={cn("chip", when === "later" && "border-forest text-forest")}>Plus tard</button>
+            <button type="button" disabled={kind === "delayed"} aria-pressed={when === "now"} onClick={() => setWhen("now")} className="chip min-h-11 disabled:opacity-45">Maintenant</button>
+            <button type="button" aria-pressed={when === "later"} onClick={() => setWhen("later")} className="chip min-h-11">Plus tard</button>
           </div>
-          {when === "later" && <input type="datetime-local" className="input mt-3 [color-scheme:dark]" value={at} min={toLocalInput(new Date())} onChange={(e) => setAt(e.target.value)} />}
+          {when === "later" && <input type="datetime-local" aria-label="Date et heure de livraison" className="input mt-3" value={at} min={toLocalInput(new Date())} onChange={(e) => setAt(e.target.value)} />}
         </div>
-        {error && <p className="text-sm text-danger">{error}</p>}
-        <button className="btn btn-gold w-full" disabled={busy}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Gift className="h-4 w-4" /> Envoyer</>}</button>
-      </motion.form>
-    </motion.div>
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+        <button type="submit" className="btn btn-primary w-full" disabled={busy}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Gift className="h-4 w-4" aria-hidden /> Envoyer</>}</button>
+      </div>
+    </BottomSheet>
+  );
+}
+
+/** Édition d'une surprise encore programmée (titre, message, date) via update_scheduled_surprise. */
+function EditSurprise({ s, onClose, onSaved }: { s: Surprise; onClose: () => void; onSaved: () => void }) {
+  const [title, setTitle] = useState(s.title);
+  const [body, setBody] = useState(s.body ?? "");
+  const [at, setAt] = useState(() => toLocalInput(new Date(s.available_at)));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (!title.trim()) return setError("Donne-lui un titre");
+    const available = new Date(at);
+    if (available.getTime() < Date.now() + 90000) return setError("Choisis une date dans le futur");
+    setBusy(true);
+    const { error } = await supabaseBrowser().rpc("update_scheduled_surprise", {
+      p_id: s.id,
+      p_title: title.trim(),
+      p_body: body.trim() || null,
+      p_available_at: available.toISOString(),
+    });
+    setBusy(false);
+    if (error) return setError("Modification impossible : elle a peut-être déjà été livrée.");
+    onSaved();
+    onClose();
+  }
+
+  return (
+    <BottomSheet title="Modifier la surprise" onClose={onClose} as="form" onSubmit={save}>
+      <div className="space-y-4">
+        <input className="input" aria-label="Titre" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} />
+        <textarea aria-label="Message" className={cn("input", s.kind === "letter" ? "min-h-48 font-serif text-lg" : "min-h-24")} value={body} onChange={(e) => setBody(e.target.value)} maxLength={s.kind === "letter" ? 10000 : 2000} />
+        <label className="block">
+          <span className="eyebrow mb-2 block">Livraison</span>
+          <input type="datetime-local" className="input" value={at} min={toLocalInput(new Date())} onChange={(e) => setAt(e.target.value)} />
+        </label>
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+        <button type="submit" className="btn btn-primary w-full" disabled={busy}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Enregistrer"}</button>
+      </div>
+    </BottomSheet>
   );
 }

@@ -50,6 +50,7 @@ export type DiceTurn = {
   source: "library" | "gemini";
   question_id: string | null;
   created_by: string;
+  answers_count: number;
   created_at: string;
 };
 
@@ -67,15 +68,13 @@ export const ANSWER_MAX = 500;
 
 /* ---------- Découvrir ---------- */
 
-export const EXPERIENCE_CATEGORIES = ["coeur", "jeu", "souvenir", "reves", "calme"] as const;
+export const EXPERIENCE_CATEGORIES = ["coeur", "jeu", "souvenir"] as const;
 export type ExperienceCategory = (typeof EXPERIENCE_CATEGORIES)[number];
 
 export const EXPERIENCE_CATEGORY_LABEL: Record<ExperienceCategory, string> = {
   coeur: "Cœur",
   jeu: "Jeu",
   souvenir: "Souvenir",
-  reves: "Rêves",
-  calme: "Calme",
 };
 
 export type ExperienceResponseType = "text" | "audio" | "photo" | "any";

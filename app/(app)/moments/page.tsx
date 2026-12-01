@@ -1,205 +1,356 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { Camera, Loader2, Mic, Plus, Sparkles, Trash2, Type, X, CalendarHeart } from "lucide-react";
+import { AnimatePresence } from "framer-motion";
+import { ArrowLeft, FolderPlus, FolderMinus, ImageIcon, MoreHorizontal, Plus, Trash2 } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useSession } from "@/components/session";
 import { PageHeader } from "@/components/PageHeader";
-import { AudioPlayer, Lightbox, MediaImage } from "@/components/media";
-import { AudioRecorder } from "@/components/AudioRecorder";
-import { uploadMedia, computeWaveform } from "@/lib/media";
+import { EmptyState } from "@/components/Mascot";
+import { Lightbox } from "@/components/media";
+import { BottomSheet, ErrorRetry, SheetAction } from "@/components/chat/BottomSheet";
+import { MomentCard } from "@/components/moments/MomentCard";
+import { AddMomentSheet } from "@/components/moments/AddMomentSheet";
+import { AlbumGrid, AlbumPickerSheet, NewAlbumSheet, PickMomentsSheet } from "@/components/moments/Albums";
+import { groupByMonth, type Album, type AlbumLink, type Moment } from "@/components/moments/types";
 import { cn } from "@/lib/format";
-import type { Moment } from "@/lib/types";
 
 const FILTERS = [
   { k: "all", label: "Tous" },
+  { k: "fav", label: "Favoris" },
   { k: "photo", label: "Photos" },
   { k: "audio", label: "Audios" },
   { k: "text", label: "Mots" },
   { k: "challenge", label: "Défis" },
   { k: "event", label: "Dates" },
 ] as const;
-
-function monthLabel(d: string) {
-  return new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" }).format(new Date(d + "T12:00:00"));
-}
-function dayNum(d: string) {
-  return new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" }).format(new Date(d + "T12:00:00"));
-}
+type FilterKey = (typeof FILTERS)[number]["k"];
 
 export default function MomentsPage() {
   const supabase = supabaseBrowser();
-  const { userId, nameOf } = useSession();
+  const { userId } = useSession();
+  const [tab, setTab] = useState<"moments" | "albums">("moments");
   const [items, setItems] = useState<Moment[]>([]);
+  const [favs, setFavs] = useState<Set<string>>(new Set());
+  const [albums, setAlbums] = useState<Album[]>([]);
+  const [links, setLinks] = useState<AlbumLink[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]["k"]>("all");
+  const [loadError, setLoadError] = useState(false);
+  const [filter, setFilter] = useState<FilterKey>("all");
+  const [openAlbumId, setOpenAlbumId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [newAlbum, setNewAlbum] = useState<null | { thenAddMoment?: string }>(null);
+  const [menuFor, setMenuFor] = useState<Moment | null>(null);
+  const [pickerFor, setPickerFor] = useState<Moment | null>(null);
+  const [pickMoments, setPickMoments] = useState(false);
+  const [albumMenu, setAlbumMenu] = useState(false);
   const [lightbox, setLightbox] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const flash = (m: string) => { setToast(m); setTimeout(() => setToast(null), 2400); };
 
   const load = useCallback(async () => {
-    const { data } = await supabase.from("moments").select("*").order("happened_on", { ascending: false }).order("created_at", { ascending: false }).limit(300);
-    setItems((data ?? []) as Moment[]);
+    const [mo, fa, al, li] = await Promise.all([
+      supabase.from("moments").select("*").order("happened_on", { ascending: false }).order("created_at", { ascending: false }).limit(500),
+      supabase.from("moment_favorites").select("moment_id").eq("user_id", userId),
+      supabase.from("albums").select("*").order("created_at", { ascending: false }),
+      supabase.from("album_moments").select("album_id,moment_id,added_by,added_at").order("added_at", { ascending: false }),
+    ]);
+    if (mo.error) {
+      setLoadError(true);
+    } else {
+      setLoadError(false);
+      setItems((mo.data ?? []) as Moment[]);
+      setFavs(new Set(((fa.data ?? []) as { moment_id: string }[]).map((f) => f.moment_id)));
+      setAlbums((al.data ?? []) as Album[]);
+      setLinks((li.data ?? []) as AlbumLink[]);
+    }
     setLoading(false);
-  }, [supabase]);
+  }, [supabase, userId]);
 
   useEffect(() => {
     load();
-    const ch = supabase.channel("moments").on("postgres_changes", { event: "*", schema: "public", table: "moments" }, load).subscribe();
+    const ch = supabase
+      .channel("moments")
+      .on("postgres_changes", { event: "*", schema: "public", table: "moments" }, load)
+      .on("postgres_changes", { event: "*", schema: "public", table: "albums" }, load)
+      .on("postgres_changes", { event: "*", schema: "public", table: "album_moments" }, load)
+      .subscribe();
     return () => { supabase.removeChannel(ch); };
   }, [load, supabase]);
 
-  async function remove(m: Moment) {
-    if (!confirm("Retirer ce moment ?")) return;
-    setItems((x) => x.filter((i) => i.id !== m.id));
-    await supabase.from("moments").delete().eq("id", m.id);
+  const byId = useMemo(() => new Map(items.map((m) => [m.id, m])), [items]);
+  const counts = useMemo(() => {
+    const c = new Map<string, number>();
+    links.forEach((l) => c.set(l.album_id, (c.get(l.album_id) ?? 0) + 1));
+    return c;
+  }, [links]);
+  const openAlbum = openAlbumId ? albums.find((a) => a.id === openAlbumId) ?? null : null;
+  const albumMomentIds = useMemo(() => new Set(links.filter((l) => l.album_id === openAlbumId).map((l) => l.moment_id)), [links, openAlbumId]);
+
+  function coverOf(a: Album): string | null {
+    const cover = a.cover_moment_id ? byId.get(a.cover_moment_id) : undefined;
+    if (cover?.media_id && cover.kind === "photo") return cover.media_id;
+    const first = links.find((l) => l.album_id === a.id && byId.get(l.moment_id)?.kind === "photo" && byId.get(l.moment_id)?.media_id);
+    return first ? byId.get(first.moment_id)!.media_id : null;
   }
 
-  const shown = items.filter((m) => filter === "all" || m.kind === filter);
-  const groups = useMemo(() => {
-    const g: { month: string; items: Moment[] }[] = [];
-    shown.forEach((m) => {
-      const label = monthLabel(m.happened_on);
-      const last = g[g.length - 1];
-      if (last?.month === label) last.items.push(m);
-      else g.push({ month: label, items: [m] });
-    });
-    return g;
-  }, [shown]);
+  async function toggleFav(m: Moment) {
+    const on = favs.has(m.id);
+    setFavs((s) => { const n = new Set(s); if (on) n.delete(m.id); else n.add(m.id); return n; });
+    const { error } = on
+      ? await supabase.from("moment_favorites").delete().eq("user_id", userId).eq("moment_id", m.id)
+      : await supabase.from("moment_favorites").insert({ moment_id: m.id });
+    if (error) {
+      setFavs((s) => { const n = new Set(s); if (on) n.add(m.id); else n.delete(m.id); return n; });
+      flash("Action impossible pour le moment");
+    }
+  }
 
+  async function removeMoment(m: Moment) {
+    setMenuFor(null);
+    if (!confirm("Retirer ce moment pour vous deux ?")) return;
+    setItems((x) => x.filter((i) => i.id !== m.id));
+    const { error } = await supabase.from("moments").delete().eq("id", m.id);
+    if (error) { flash("Suppression impossible"); load(); }
+  }
+
+  async function createAlbum(title: string): Promise<string | null> {
+    const { data, error } = await supabase.from("albums").insert({ title }).select("*").single();
+    if (error || !data) return "Impossible de créer l'album";
+    setAlbums((a) => [data as Album, ...a]);
+    const then = newAlbum?.thenAddMoment;
+    if (then) await setInAlbum(data.id, then, true);
+    flash("Album créé");
+    return null;
+  }
+
+  async function setInAlbum(albumId: string, momentId: string, add: boolean) {
+    if (add) {
+      setLinks((l) => [{ album_id: albumId, moment_id: momentId, added_by: userId, added_at: new Date().toISOString() }, ...l]);
+      const { error } = await supabase.from("album_moments").insert({ album_id: albumId, moment_id: momentId });
+      if (error && error.code !== "23505") { flash("Ajout impossible"); load(); }
+    } else {
+      setLinks((l) => l.filter((x) => !(x.album_id === albumId && x.moment_id === momentId)));
+      const { error } = await supabase.from("album_moments").delete().eq("album_id", albumId).eq("moment_id", momentId);
+      if (error) { flash("Retrait impossible"); load(); }
+    }
+  }
+
+  async function addManyToAlbum(ids: string[]) {
+    if (!openAlbumId) return;
+    const rows = ids.map((moment_id) => ({ album_id: openAlbumId, moment_id }));
+    const { error } = await supabase.from("album_moments").insert(rows);
+    if (error) flash("Ajout impossible");
+    load();
+  }
+
+  async function setCover(m: Moment) {
+    setMenuFor(null);
+    if (!openAlbum) return;
+    const { error } = await supabase.from("albums").update({ cover_moment_id: m.id }).eq("id", openAlbum.id);
+    if (error) flash("Seul·e la personne qui a créé l'album peut changer la couverture");
+    else { flash("Nouvelle couverture"); load(); }
+  }
+
+  async function deleteAlbum() {
+    setAlbumMenu(false);
+    if (!openAlbum || !confirm(`Supprimer l'album « ${openAlbum.title} » ? Les moments restent dans votre fil.`)) return;
+    const { error } = await supabase.from("albums").delete().eq("id", openAlbum.id);
+    if (error) return flash("Suppression impossible");
+    setOpenAlbumId(null);
+    load();
+  }
+
+  const shown = items.filter((m) => (filter === "all" ? true : filter === "fav" ? favs.has(m.id) : m.kind === filter));
+  const groups = useMemo(() => groupByMonth(shown), [shown]);
+
+  const card = (m: Moment) => (
+    <MomentCard key={m.id} m={m} favorite={favs.has(m.id)} onToggleFavorite={() => toggleFav(m)} onMore={() => setMenuFor(m)} onOpenImage={setLightbox} />
+  );
+
+  const skeleton = (
+    <div className="columns-2 gap-3 [&>*]:mb-3" aria-busy="true" aria-label="Chargement">
+      {[160, 110, 130, 180].map((h, i) => <span key={i} className="skeleton block !rounded-[1.25rem]" style={{ height: h }} />)}
+    </div>
+  );
+
+  // ---------- Détail d'un album ----------
+  if (openAlbum) {
+    const albumItems = items.filter((m) => albumMomentIds.has(m.id));
+    return (
+      <div className="h-full overflow-y-auto pb-8">
+        <header className="safe-top flex items-center gap-2 px-3 pb-2 pt-4">
+          <button type="button" onClick={() => setOpenAlbumId(null)} aria-label="Retour aux albums" className="flex h-11 w-11 items-center justify-center rounded-full text-ink hover:bg-surface-2">
+            <ArrowLeft className="h-5 w-5" />
+          </button>
+          <p className="eyebrow">Album</p>
+        </header>
+        <div className="flex items-end justify-between gap-3 px-5 pb-4">
+          <div className="min-w-0">
+            <h1 className="break-words font-serif text-3xl text-ink">{openAlbum.title}</h1>
+            <p className="mt-1 text-sm text-mute">{albumItems.length === 0 ? "Vide pour l'instant" : `${albumItems.length} moment${albumItems.length > 1 ? "s" : ""}`}</p>
+          </div>
+          <div className="flex shrink-0 gap-1">
+            <button type="button" onClick={() => setPickMoments(true)} className="btn btn-primary !px-4">
+              <Plus className="h-4 w-4" aria-hidden /> Ajouter
+            </button>
+            {openAlbum.created_by === userId && (
+              <button type="button" onClick={() => setAlbumMenu(true)} aria-label="Options de l'album" className="flex h-11 w-11 items-center justify-center rounded-full text-mute hover:text-ink">
+                <MoreHorizontal className="h-5 w-5" />
+              </button>
+            )}
+          </div>
+        </div>
+        <div className="px-5">
+          {albumItems.length === 0 ? (
+            <EmptyState
+              title="Un album tout neuf."
+              text="Ajoutez-y des moments déjà gardés, ou créez-en un nouveau."
+              mood="happy"
+              action={<button type="button" onClick={() => setAdding(true)} className="btn btn-ghost">Nouveau moment</button>}
+            />
+          ) : (
+            <div className="columns-2 gap-3 [&>*]:mb-3">{albumItems.map(card)}</div>
+          )}
+        </div>
+        {sheets()}
+      </div>
+    );
+  }
+
+  // ---------- Liste ----------
   return (
-    <div className="h-full overflow-y-auto pb-24">
+    <div className="h-full overflow-y-auto pb-8">
       <PageHeader
         eyebrow="Notre histoire"
-        title="Moments"
-        right={<button onClick={() => setAdding(true)} className="btn btn-gold !px-4 !py-2"><Plus className="h-4 w-4" /> Ajouter</button>}
+        title={tab === "moments" ? "Nos moments." : "Nos albums."}
+        right={
+          tab === "moments" ? (
+            <button type="button" onClick={() => setAdding(true)} className="btn btn-primary !px-4"><Plus className="h-4 w-4" aria-hidden /> Ajouter</button>
+          ) : (
+            <button type="button" onClick={() => setNewAlbum({})} className="btn btn-primary !px-4"><FolderPlus className="h-4 w-4" aria-hidden /> Créer</button>
+          )
+        }
       />
-      <div className="mb-5 flex gap-2 overflow-x-auto px-5 pb-1">
-        {FILTERS.map((f) => (
-          <button key={f.k} onClick={() => setFilter(f.k)} className={cn("chip shrink-0", filter === f.k && "border-forest text-forest")}>{f.label}</button>
+      <div role="tablist" aria-label="Moments ou albums" className="mx-5 mb-4 grid grid-cols-2 rounded-full border border-line bg-surface p-1">
+        {(["moments", "albums"] as const).map((t) => (
+          <button
+            key={t}
+            type="button"
+            role="tab"
+            aria-selected={tab === t}
+            onClick={() => setTab(t)}
+            className={cn("min-h-11 rounded-full text-sm font-medium transition-colors", tab === t ? "bg-forest text-on-forest" : "text-mute hover:text-ink")}
+          >
+            {t === "moments" ? "Moments" : "Albums"}
+          </button>
         ))}
       </div>
 
+      {tab === "moments" && (
+        <div className="mb-5 flex gap-2 overflow-x-auto px-5 pb-1" role="group" aria-label="Filtrer">
+          {FILTERS.map((f) => (
+            <button type="button" key={f.k} onClick={() => setFilter(f.k)} aria-pressed={filter === f.k} className="chip min-h-11 shrink-0">{f.label}</button>
+          ))}
+        </div>
+      )}
+
       <div className="px-5">
         {loading ? (
-          <Loader2 className="mx-auto mt-10 h-6 w-6 animate-spin text-mute" />
+          skeleton
+        ) : loadError ? (
+          <ErrorRetry text="Impossible de charger vos moments." onRetry={() => { setLoading(true); load(); }} />
+        ) : tab === "albums" ? (
+          albums.length === 0 ? (
+            <EmptyState
+              title="Pas encore d'album."
+              text="Rangez vos moments par voyage, saison ou simple envie."
+              mood="curious"
+              action={<button type="button" onClick={() => setNewAlbum({})} className="btn btn-primary">Créer un album</button>}
+            />
+          ) : (
+            <AlbumGrid albums={albums} counts={counts} coverOf={coverOf} onOpen={(a) => setOpenAlbumId(a.id)} onCreate={() => setNewAlbum({})} />
+          )
         ) : shown.length === 0 ? (
-          <div className="mt-16 text-center">
-            <CalendarHeart className="mx-auto h-10 w-10 text-forest/70" strokeWidth={1.2} />
-            <p className="mt-4 font-serif text-2xl italic">Rien ici pour l&apos;instant.</p>
-            <p className="mx-auto mt-2 max-w-xs text-sm text-mute">Garde un message, une photo, un défi relevé — ou ajoute un souvenir à la main.</p>
-          </div>
+          filter === "fav" ? (
+            <EmptyState title="Aucun favori." text="Touche le cœur d'un moment pour le retrouver ici. Tes favoris ne sont visibles que par toi." mood="sleepy" />
+          ) : (
+            <EmptyState
+              title="Rien ici pour l'instant."
+              text="Garde un message, une photo, un défi relevé, ou ajoute un souvenir à la main."
+              mood="curious"
+              action={filter === "all" ? <button type="button" onClick={() => setAdding(true)} className="btn btn-primary">Ajouter un moment</button> : undefined}
+            />
+          )
         ) : (
           groups.map((g) => (
             <section key={g.month} className="mb-8">
               <h2 className="mb-4 font-serif text-xl capitalize text-forest">{g.month}</h2>
-              <div className="columns-2 gap-3 [&>*]:mb-3">
-                {g.items.map((m) => (
-                  <motion.article key={m.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="card group relative break-inside-avoid overflow-hidden">
-                    {m.kind === "photo" && m.media_id && <MediaImage id={m.media_id} onOpen={setLightbox} className="!rounded-none" />}
-                    <div className="p-3.5">
-                      <p className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.15em] text-mute">
-                        {m.kind === "challenge" && <Sparkles className="h-3 w-3 text-forest" />}
-                        {dayNum(m.happened_on)} · {nameOf(m.created_by)}
-                      </p>
-                      {m.title && <p className="mt-1.5 font-serif text-lg leading-tight">{m.title}</p>}
-                      {m.kind === "audio" && m.media_id && <div className="mt-1 -mx-1 scale-90 origin-left"><AudioPlayer id={m.media_id} /></div>}
-                      {m.body && <p className={cn("mt-1.5 text-sm leading-relaxed text-ink/85", m.kind === "text" && !m.title && "font-serif text-lg italic")}>{m.body}</p>}
-                    </div>
-                    <button onClick={() => remove(m)} className="absolute right-2 top-2 rounded-full bg-paper/70 p-1.5 text-mute opacity-0 transition-opacity hover:text-danger group-hover:opacity-100 focus:opacity-100" aria-label="Retirer">
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </motion.article>
-                ))}
-              </div>
+              <div className="columns-2 gap-3 [&>*]:mb-3">{g.items.map(card)}</div>
             </section>
           ))
         )}
       </div>
-
-      <AnimatePresence>{adding && <AddMoment userId={userId} onClose={() => setAdding(false)} onAdded={load} />}</AnimatePresence>
-      <Lightbox url={lightbox} onClose={() => setLightbox(null)} />
+      {sheets()}
     </div>
   );
-}
 
-function AddMoment({ onClose, onAdded }: { userId: string; onClose: () => void; onAdded: () => void }) {
-  const [kind, setKind] = useState<"text" | "photo" | "audio" | "event">("text");
-  const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
-  const [date, setDate] = useState(() => new Intl.DateTimeFormat("fr-CA", { timeZone: "Africa/Brazzaville" }).format(new Date()));
-  const [file, setFile] = useState<File | null>(null);
-  const [audio, setAudio] = useState<{ blob: Blob; ms: number } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function save(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setBusy(true);
-    try {
-      let media_id: string | null = null;
-      if (kind === "photo") {
-        if (!file) throw new Error("Choisis une photo");
-        media_id = (await uploadMedia(file)).id;
-      }
-      if (kind === "audio") {
-        if (!audio) throw new Error("Enregistre un audio");
-        media_id = (await uploadMedia(audio.blob, { name: "audio.webm", kind: "audio", durationMs: audio.ms, waveform: await computeWaveform(audio.blob) })).id;
-      }
-      if ((kind === "text" || kind === "event") && !title.trim() && !body.trim()) throw new Error("Écris quelque chose");
-      const { error } = await supabaseBrowser().from("moments").insert({ kind, title: title.trim() || null, body: body.trim() || null, media_id, happened_on: date });
-      if (error) throw new Error(error.message);
-      onAdded();
-      onClose();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur");
-    } finally {
-      setBusy(false);
-    }
+  function sheets() {
+    return (
+      <>
+        <AnimatePresence>
+          {adding && <AddMomentSheet albumId={openAlbumId ?? undefined} onClose={() => setAdding(false)} onAdded={load} />}
+        </AnimatePresence>
+        <AnimatePresence>
+          {newAlbum && <NewAlbumSheet onClose={() => setNewAlbum(null)} onCreate={createAlbum} />}
+        </AnimatePresence>
+        <AnimatePresence>
+          {menuFor && (
+            <BottomSheet title="Moment" onClose={() => setMenuFor(null)}>
+              <div className="card divide-y divide-line overflow-hidden !shadow-none">
+                <SheetAction icon={FolderPlus} label="Ajouter à un album" onClick={() => { setPickerFor(menuFor); setMenuFor(null); }} />
+                {openAlbum && (
+                  <SheetAction icon={FolderMinus} label="Retirer de cet album" hint="Le moment reste dans votre fil" onClick={() => { setInAlbum(openAlbum.id, menuFor.id, false); setMenuFor(null); }} />
+                )}
+                {openAlbum && openAlbum.created_by === userId && menuFor.kind === "photo" && (
+                  <SheetAction icon={ImageIcon} label="Mettre en couverture" onClick={() => setCover(menuFor)} />
+                )}
+                {menuFor.created_by === userId && <SheetAction icon={Trash2} label="Supprimer le moment" danger onClick={() => removeMoment(menuFor)} />}
+              </div>
+            </BottomSheet>
+          )}
+        </AnimatePresence>
+        <AnimatePresence>
+          {pickerFor && (
+            <AlbumPickerSheet
+              albums={albums}
+              inAlbums={new Set(links.filter((l) => l.moment_id === pickerFor.id).map((l) => l.album_id))}
+              onToggle={(albumId, add) => setInAlbum(albumId, pickerFor.id, add)}
+              onCreate={() => { setNewAlbum({ thenAddMoment: pickerFor.id }); setPickerFor(null); }}
+              onClose={() => setPickerFor(null)}
+            />
+          )}
+        </AnimatePresence>
+        <AnimatePresence>
+          {pickMoments && openAlbum && (
+            <PickMomentsSheet moments={items.filter((m) => !albumMomentIds.has(m.id))} onClose={() => setPickMoments(false)} onConfirm={addManyToAlbum} />
+          )}
+        </AnimatePresence>
+        <AnimatePresence>
+          {albumMenu && openAlbum && (
+            <BottomSheet title="Album" onClose={() => setAlbumMenu(false)}>
+              <div className="card divide-y divide-line overflow-hidden !shadow-none">
+                <SheetAction icon={Plus} label="Nouveau moment dans l'album" onClick={() => { setAlbumMenu(false); setAdding(true); }} />
+                <SheetAction icon={Trash2} label="Supprimer l'album" hint="Les moments restent dans votre fil" danger onClick={deleteAlbum} />
+              </div>
+            </BottomSheet>
+          )}
+        </AnimatePresence>
+        <Lightbox url={lightbox} onClose={() => setLightbox(null)} />
+        {toast && (
+          <div role="status" className="fixed bottom-28 left-1/2 z-50 -translate-x-1/2 rounded-full border border-line bg-surface px-4 py-2 text-sm text-ink shadow-lg">{toast}</div>
+        )}
+      </>
+    );
   }
-
-  const kinds = [
-    { k: "text", icon: Type, label: "Mot" },
-    { k: "photo", icon: Camera, label: "Photo" },
-    { k: "audio", icon: Mic, label: "Audio" },
-    { k: "event", icon: CalendarHeart, label: "Date" },
-  ] as const;
-
-  return (
-    <motion.div className="fixed inset-0 z-40 flex items-end justify-center bg-black/70" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
-      <motion.form onSubmit={save} initial={{ y: 60 }} animate={{ y: 0 }} exit={{ y: 60 }} onClick={(e) => e.stopPropagation()} className="safe-bottom max-h-[90dvh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-t-3xl border-t border-line bg-surface p-5">
-        <div className="flex items-center justify-between">
-          <h3 className="font-serif text-2xl">Nouveau moment</h3>
-          <button type="button" onClick={onClose} aria-label="Fermer"><X className="h-5 w-5" /></button>
-        </div>
-        <div className="grid grid-cols-4 gap-2">
-          {kinds.map(({ k, icon: Icon, label }) => (
-            <button type="button" key={k} onClick={() => setKind(k)} className={cn("flex flex-col items-center gap-1 rounded-2xl border py-3 text-xs", kind === k ? "border-forest text-forest" : "border-line text-mute")}>
-              <Icon className="h-5 w-5" /> {label}
-            </button>
-          ))}
-        </div>
-        <input className="input" placeholder={kind === "event" ? "Ex. Notre premier appel" : "Titre (optionnel)"} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} />
-        {kind === "photo" && (
-          <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-line p-6 text-sm text-mute hover:border-forest">
-            <Camera className="h-5 w-5" /> {file ? file.name : "Choisir une photo"}
-            <input type="file" accept="image/*" hidden onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-          </label>
-        )}
-        {kind === "audio" && (
-          <div className="flex items-center gap-3 rounded-2xl border border-line p-3">
-            {audio ? <span className="flex-1 text-sm">Audio prêt ✓</span> : <span className="flex-1 text-sm text-mute">Touche le micro pour enregistrer</span>}
-            <AudioRecorder onDone={(blob, ms) => setAudio({ blob, ms })} />
-          </div>
-        )}
-        <textarea className="input min-h-24" placeholder="Quelques mots…" value={body} onChange={(e) => setBody(e.target.value)} maxLength={2000} />
-        <div>
-          <p className="eyebrow mb-2">Date</p>
-          <input type="date" className="input [color-scheme:dark]" value={date} onChange={(e) => setDate(e.target.value)} />
-        </div>
-        {error && <p className="text-sm text-danger">{error}</p>}
-        <button className="btn btn-gold w-full" disabled={busy}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Garder ce moment"}</button>
-      </motion.form>
-    </motion.div>
-  );
 }
