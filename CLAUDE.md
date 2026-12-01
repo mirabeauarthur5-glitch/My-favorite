@@ -1,0 +1,61 @@
+# MY FAVORITE — mémoire du projet
+
+App web privée (PWA, mobile d'abord) pour **deux comptes** : le créateur et sa partenaire. Tout le texte d'interface est en **français**, ton bref et chaleureux, titres serif avec point final (« Nos albums. »).
+Plan d'origine : doc « MY FAVORITE — Phase 0 : audit et plan » (artifact claude.ai, Docs). Ses décisions par défaut ont **toutes été validées** par le propriétaire le 2026-12-01.
+
+## État au 2026-12-01
+- Refonte complète livrée et **en production** : https://my-favorite-eight.vercel.app (branche `main` = `refonte-v2`).
+- Compte créateur inscrit et connecté. **Il manque l'e-mail de la partenaire** (le propriétaire le donne plus tard) → l'ajouter :
+  `insert into public.authorized_members (email) values ('<son e-mail>');` (rôle `partner` par défaut, 2 membres max).
+- Clé Gemini **pas encore** ajoutée sur Vercel → MUSE affiche « se repose », DICE utilise sa bibliothèque de 72 questions.
+
+## Infra
+| Service | Référence |
+|---|---|
+| GitHub | `mirabeauarthur5-glitch/My-favorite` (public !) — ne jamais committer de secret ni d'adresse e-mail en clair |
+| Supabase | projet `my-favorite`, ref `sibywfjosjvonsjveeva`, région eu-west-3 |
+| Vercel | projet `my-favorite` (`prj_11DyFBHDxhcgTMdBfabWpx8D8EyB`, team `team_GAEeABdtExMLCyH2jUvFYZbL`), prod = push sur `main` |
+| E-mails | SMTP Brevo configuré dans Supabase Auth (expéditeur « MY FAVORITE ») |
+
+Variables Vercel présentes : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `PUSH_DISPATCH_SECRET`, `BREVO_SMTP_KEY` (non utilisée par le code : les e-mails passent par Supabase).
+À ajouter quand disponible : `GEMINI_API_KEY_PRIMARY` (+ `_SECONDARY`, `_TERTIARY`, `GEMINI_MODEL`). `SUPABASE_SERVICE_ROLE_KEY` n'est pas configurée.
+
+Supabase Auth (réglé via l'API de gestion) : code e-mail **6 chiffres**, valable **300 s**, Site URL = prod, redirections prod + préversions. Modèles « Magic Link » et « Confirm signup » = `supabase/templates/code-connexion.html` (version « elle » / version « lui » selon `.Email`, ton joueur ; objets personnalisés aussi). Si l'e-mail du créateur change, le mettre à jour dans le modèle **et** dans les objets.
+
+## Stack et structure
+Next.js 15 App Router, React 19, TypeScript strict, Tailwind 4, Supabase (Auth OTP e-mail, Postgres + RLS, Realtime, Storage privé, pg_cron, pg_net, Vault), framer-motion, lucide-react, zod, web-push, Vitest.
+- `app/(app)/` : accueil, chat, dice, decouvrir, challenges, moments, surprises, muse, profil, surnoms, lui, settings.
+- `app/api/` : `dice/question`, `muse/chat`, `analysis`, `push/dispatch` (public dans le middleware, protégé par secret).
+- `lib/ai/gemini.ts` : service Gemini commun (3 clés, repli sur 429/5xx/délai, jamais de contenu journalisé).
+- `supabase/migrations/` : historique complet, **tout est appliqué** sur la base. Nouvelle migration = fichier ici + `apply_migration`.
+- `supabase/tests/rls_test.sql`, `push_test.sql` : tests en transaction annulée (ROLLBACK).
+
+## Design system (obligatoire)
+Palette ivoire / vert forêt / terracotta / or doux, **jamais de noir** (le mode sombre est un vert forêt profond). Uniquement les jetons : `bg-paper`, `bg-surface`, `bg-surface-2`, `border-line`, `text-ink`, `text-mute`, `text-forest`/`bg-forest`, `text-on-forest`, `text-terracotta`, `text-danger`, `text-gold`, `bg-sage`. Classes : `.card`, `.card-hero`, `.btn` + `.btn-primary|ghost|danger`, `.input`, `.eyebrow`, `.chip`, `.sheet`, `.skeleton`. Polices DM Serif Display (titres) + DM Sans. Thème clair/sombre/auto via `localStorage["mf-theme"]` → `html[data-theme]`. Mascotte : ours SVG original (`components/Mascot.tsx`, `EmptyState`). Texte ≥ 12 px, cibles ≥ 44 px.
+Navigation : 5 onglets (Accueil, Chat, DICE, Moments, Profil) + barre latérale ≥ 768 px.
+
+## Règles produit (validées)
+- Aucun score, série, pourcentage, délai imposé, culpabilisation ni comparaison entre les deux.
+- Aucun prénom en dur : tout vient des profils. Le créateur = `authorized_members.role = 'creator'` (écrit « Parlons de {prénom} »).
+- MUSE : chiffrée côté navigateur (AES-GCM, clé enveloppée par phrase secrète PBKDF2 ≥ 310 000 it.), mémoire désactivée par défaut, souvenir créé seulement sur « Retenir ceci ». Phrase oubliée = historique perdu.
+- Analyse d'un message : seulement ses propres messages, avec consentement.
+- Reportés : appel téléphonique, 2FA, code PIN, surprise « Playlist ». Retiré : « Qui peut vous trouver ? ».
+
+## Notifications push
+Ligne dans `notifications` → déclencheur `pg_net` → `POST /api/push/dispatch` (en-tête `x-dispatch-secret`) → `push_claim(secret)` réserve les envois (préférences + heures calmes, fuseau Africa/Brazzaville) → web-push. Filet pg_cron chaque minute. Secrets Vault : `push_dispatch_secret`, `push_dispatch_url`. Messages de chat groupés (une notification non lue à la fois). Abonnement : Réglages → « Notifications sur cet appareil » (iPhone : app installée sur l'écran d'accueil).
+
+## Commandes
+```bash
+npx tsc --noEmit
+npx vitest run
+npm run build
+node --test tests/e2e/*.mjs   # après `npx next start -p 3100`
+```
+Conventions git : commits en français, branche de travail `refonte-v2`, prod = `main` (fusion en avance rapide).
+
+## Reste à faire
+- Ajouter l'e-mail de la partenaire (voir plus haut).
+- Ajouter la clé Gemini sur Vercel.
+- Vérifier sur de vrais téléphones : push iPhone, micro, e-mails (procédures dans le README).
+- Suppression du compte de connexion lui-même (auth.users) : demande la clé service_role, non configurée ; aujourd'hui seules les données sont effacées.
+- Pas encore de tests e2e connectés (seulement les pages publiques).
