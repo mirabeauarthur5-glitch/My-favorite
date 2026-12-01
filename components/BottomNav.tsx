@@ -18,7 +18,7 @@ export const NAV_ITEMS = [
   { href: "/chat", label: "Chat", icon: MessageCircle, match: ["/chat"], types: ["message"] },
   { href: "/dice", label: "DICE", icon: Dices, match: ["/dice"], types: ["dice"] },
   { href: "/moments", label: "Moments", icon: Images, match: ["/moments"], types: ["moment"] },
-  { href: "/profil", label: "Profil", icon: User, match: ["/profil", "/settings", "/lui", "/surnoms"], types: ["nickname"] },
+  { href: "/profil", label: "Profil", icon: User, match: ["/profil", "/settings", "/lui", "/surnoms"], types: ["nickname", "encourage"] },
 ] as const;
 
 export function BottomNav() {
