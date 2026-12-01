@@ -31,7 +31,7 @@ export async function middleware(req: NextRequest) {
   }
   if (data.user && (path === "/login" || path === "/")) {
     const url = req.nextUrl.clone();
-    url.pathname = "/chat";
+    url.pathname = "/accueil";
     url.search = "";
     return NextResponse.redirect(url);
   }

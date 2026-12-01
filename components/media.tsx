@@ -32,7 +32,7 @@ export function MediaImage({ id, className, onOpen }: { id: string; className?: 
     <button
       type="button"
       onClick={() => url && onOpen?.(url)}
-      className={cn("block overflow-hidden rounded-2xl bg-graphite-2", className)}
+      className={cn("block overflow-hidden rounded-2xl bg-surface-2", className)}
       style={{ aspectRatio: String(Math.min(Math.max(ratio, 0.6), 1.8)) }}
     >
       {url ? (
@@ -49,7 +49,7 @@ export function FileChip({ id }: { id: string }) {
   const { asset, url } = useAsset(id);
   return (
     <a href={url ?? undefined} target="_blank" rel="noreferrer" download={asset?.original_name ?? undefined} className="flex min-w-48 items-center gap-3 rounded-xl bg-black/20 p-3">
-      <FileText className="h-6 w-6 shrink-0 text-champagne" />
+      <FileText className="h-6 w-6 shrink-0 text-forest" />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm">{asset?.original_name ?? "Fichier"}</span>
         <span className="text-xs opacity-60">{asset ? formatBytes(asset.size_bytes) : "…"}</span>
@@ -65,7 +65,7 @@ export function Waveform({ data, progress, light }: { data: number[]; progress: 
       {data.map((v, i) => (
         <span
           key={i}
-          className={cn("w-[3px] rounded-full transition-colors", i / data.length <= progress ? (light ? "bg-noir" : "bg-champagne") : light ? "bg-noir/30" : "bg-ivoire/25")}
+          className={cn("w-[3px] rounded-full transition-colors", i / data.length <= progress ? (light ? "bg-paper" : "bg-forest") : light ? "bg-paper/30" : "bg-ink/25")}
           style={{ height: `${Math.max(12, v * 100)}%` }}
         />
       ))}
@@ -104,7 +104,7 @@ export function AudioPlayer({ id, light }: { id: string; light?: boolean }) {
 
   return (
     <div className="flex w-60 max-w-full items-center gap-3 py-1">
-      <button type="button" onClick={toggle} disabled={!url} aria-label={playing ? "Pause" : "Lire"} className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-full", light ? "bg-noir text-champagne" : "bg-champagne text-noir")}>
+      <button type="button" onClick={toggle} disabled={!url} aria-label={playing ? "Pause" : "Lire"} className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-full", light ? "bg-paper text-forest" : "bg-forest text-paper")}>
         {!url ? <Loader2 className="h-4 w-4 animate-spin" /> : playing ? <Pause className="h-4 w-4" /> : <Play className="ml-0.5 h-4 w-4" />}
       </button>
       <div className="flex flex-1 cursor-pointer flex-col" onClick={seek}>

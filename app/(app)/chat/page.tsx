@@ -46,9 +46,9 @@ function ChallengeCard({ id }: { id: string }) {
     return () => { supabase.removeChannel(ch); };
   }, [id]);
   return (
-    <Link href={`/challenges?c=${id}`} className="block w-64 max-w-full rounded-2xl border border-champagne/40 bg-noir/60 p-4">
+    <Link href={`/challenges?c=${id}`} className="block w-64 max-w-full rounded-2xl border border-forest/40 bg-paper/60 p-4">
       <span className="eyebrow flex items-center gap-1.5"><Sparkles className="h-3 w-3" /> Défi {c ? `· ${CATEGORY_LABEL[c.category]}` : ""}</span>
-      <p className="mt-2 font-serif text-lg leading-snug text-ivoire">{c?.prompt ?? "…"}</p>
+      <p className="mt-2 font-serif text-lg leading-snug text-ink">{c?.prompt ?? "…"}</p>
       {c && <span className="chip mt-3">{STATUS_LABEL[c.status]}{c.validated_at ? " · validé" : ""}</span>}
     </Link>
   );
@@ -331,15 +331,15 @@ export default function ChatPage() {
   return (
     <div className="flex h-full flex-col">
       {/* Header */}
-      <header className="safe-top flex items-center gap-3 border-b border-line bg-noir/80 px-4 py-3 backdrop-blur-xl">
+      <header className="safe-top flex items-center gap-3 border-b border-line bg-paper/80 px-4 py-3 backdrop-blur-xl">
         <Monogram size={38} />
         <div className="min-w-0 flex-1">
           <p className="truncate font-serif text-xl leading-tight">{partner?.display_name || "En attente de ton favori"}</p>
           <p className="text-xs text-mute">
-            {partnerTyping ? <span className="text-champagne">écrit…</span> : partnerOnline ? "en ligne" : partner ? "Some connections deserve their own space." : "Le second membre n'a pas encore rejoint"}
+            {partnerTyping ? <span className="text-forest">écrit…</span> : partnerOnline ? "en ligne" : partner ? "Some connections deserve their own space." : "Le second membre n'a pas encore rejoint"}
           </p>
         </div>
-        <button onClick={() => setSearchOpen(true)} className="p-2 text-mute hover:text-ivoire" aria-label="Rechercher"><Search className="h-5 w-5" /></button>
+        <button onClick={() => setSearchOpen(true)} className="p-2 text-mute hover:text-ink" aria-label="Rechercher"><Search className="h-5 w-5" /></button>
       </header>
 
       {/* Messages */}
@@ -356,7 +356,7 @@ export default function ChatPage() {
           <>
             {hasMore && (
               <div className="mb-4 flex justify-center">
-                <button onClick={loadOlder} className="chip hover:text-ivoire">Messages précédents</button>
+                <button onClick={loadOlder} className="chip hover:text-ink">Messages précédents</button>
               </div>
             )}
             {messages.map((m, i) => {
@@ -391,13 +391,13 @@ export default function ChatPage() {
                             : bubbleless
                             ? ""
                             : mine
-                            ? "rounded-2xl rounded-br-md bg-champagne px-4 py-2 text-noir"
-                            : "rounded-2xl rounded-bl-md bg-graphite px-4 py-2 text-ivoire",
+                            ? "rounded-2xl rounded-br-md bg-forest px-4 py-2 text-paper"
+                            : "rounded-2xl rounded-bl-md bg-surface px-4 py-2 text-ink",
                           m.pending && "opacity-60"
                         )}
                       >
                         {replied && !m.deleted_at && (
-                          <span className={cn("mb-1.5 block border-l-2 pl-2 text-xs", mine && !bubbleless ? "border-noir/40 text-noir/70" : "border-champagne text-mute")}>
+                          <span className={cn("mb-1.5 block border-l-2 pl-2 text-xs", mine && !bubbleless ? "border-paper/40 text-paper/70" : "border-forest text-mute")}>
                             <span className="font-medium">{nameOf(replied.sender_id)}</span> · {preview(replied).slice(0, 80)}
                           </span>
                         )}
@@ -430,7 +430,7 @@ export default function ChatPage() {
                         )}
                       </button>
                       {rx.length > 0 && (
-                        <div className={cn("-mt-2 flex gap-0.5 rounded-full border border-line bg-graphite px-1.5 py-0.5 text-sm", mine ? "mr-2" : "ml-2")}>
+                        <div className={cn("-mt-2 flex gap-0.5 rounded-full border border-line bg-surface px-1.5 py-0.5 text-sm", mine ? "mr-2" : "ml-2")}>
                           {rx.map((r) => <span key={r.user_id}>{r.emoji}</span>)}
                         </div>
                       )}
@@ -438,7 +438,7 @@ export default function ChatPage() {
                         {timeHM(m.created_at)}
                         {m.edited_at && !m.deleted_at && " · modifié"}
                         {mine && m.failed && <AlertCircle className="h-3 w-3 text-danger" />}
-                        {mine && !m.pending && !m.failed && showReceipts && (lastMineRead === m.id ? <span className="flex items-center gap-0.5 text-champagne"><CheckCheck className="h-3 w-3" /> Vu</span> : i === messages.length - 1 && <Check className="h-3 w-3" />)}
+                        {mine && !m.pending && !m.failed && showReceipts && (lastMineRead === m.id ? <span className="flex items-center gap-0.5 text-forest"><CheckCheck className="h-3 w-3" /> Vu</span> : i === messages.length - 1 && <Check className="h-3 w-3" />)}
                       </span>
                     </div>
                   </motion.div>
@@ -447,7 +447,7 @@ export default function ChatPage() {
             })}
             {partnerTyping && (
               <div className="mt-3 flex">
-                <div className="flex gap-1 rounded-2xl rounded-bl-md bg-graphite px-4 py-3">
+                <div className="flex gap-1 rounded-2xl rounded-bl-md bg-surface px-4 py-3">
                   {[0, 1, 2].map((d) => (
                     <motion.span key={d} className="h-1.5 w-1.5 rounded-full bg-mute" animate={{ opacity: [0.3, 1, 0.3] }} transition={{ repeat: Infinity, duration: 1.2, delay: d * 0.2 }} />
                   ))}
@@ -461,7 +461,7 @@ export default function ChatPage() {
       {!atBottom && (
         <button
           onClick={() => { const el = scroller.current; if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" }); }}
-          className="absolute bottom-40 right-5 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-line bg-graphite shadow-lg"
+          className="absolute bottom-40 right-5 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface shadow-lg"
           aria-label="Aller en bas"
         >
           <ChevronDown className="h-5 w-5" />
@@ -469,12 +469,12 @@ export default function ChatPage() {
       )}
 
       {/* Composer */}
-      <div className="border-t border-line bg-noir/90 px-3 pb-2 pt-2 backdrop-blur-xl">
+      <div className="border-t border-line bg-paper/90 px-3 pb-2 pt-2 backdrop-blur-xl">
         {(replyTo || editing) && (
-          <div className="mb-2 flex items-center gap-2 rounded-xl bg-graphite px-3 py-2 text-xs">
-            {editing ? <Pencil className="h-3.5 w-3.5 text-champagne" /> : <Reply className="h-3.5 w-3.5 text-champagne" />}
+          <div className="mb-2 flex items-center gap-2 rounded-xl bg-surface px-3 py-2 text-xs">
+            {editing ? <Pencil className="h-3.5 w-3.5 text-forest" /> : <Reply className="h-3.5 w-3.5 text-forest" />}
             <span className="min-w-0 flex-1 truncate text-mute">
-              {editing ? "Modifier le message" : <>Réponse à <span className="text-ivoire">{nameOf(replyTo!.sender_id)}</span> · {preview(replyTo!)}</>}
+              {editing ? "Modifier le message" : <>Réponse à <span className="text-ink">{nameOf(replyTo!.sender_id)}</span> · {preview(replyTo!)}</>}
             </span>
             <button onClick={() => { setReplyTo(null); if (editing) { setEditing(null); setText(""); } }} aria-label="Annuler"><X className="h-4 w-4" /></button>
           </div>
@@ -482,8 +482,8 @@ export default function ChatPage() {
         {uploading > 0 && <p className="mb-1 flex items-center gap-2 px-2 text-xs text-mute"><Loader2 className="h-3 w-3 animate-spin" /> Envoi en cours…</p>}
         <form onSubmit={submit} className="flex items-end gap-1">
           <input ref={fileInput} type="file" multiple accept="image/*,audio/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip" hidden onChange={(e) => { sendFiles(e.target.files); e.target.value = ""; }} />
-          <button type="button" onClick={() => fileInput.current?.click()} className="flex h-11 w-9 shrink-0 items-center justify-center text-mute hover:text-champagne" aria-label="Joindre"><Paperclip className="h-5 w-5" /></button>
-          <button type="button" onClick={sendLocation} className="flex h-11 w-9 shrink-0 items-center justify-center text-mute hover:text-champagne" aria-label="Partager ma position"><MapPin className="h-5 w-5" /></button>
+          <button type="button" onClick={() => fileInput.current?.click()} className="flex h-11 w-9 shrink-0 items-center justify-center text-mute hover:text-forest" aria-label="Joindre"><Paperclip className="h-5 w-5" /></button>
+          <button type="button" onClick={sendLocation} className="flex h-11 w-9 shrink-0 items-center justify-center text-mute hover:text-forest" aria-label="Partager ma position"><MapPin className="h-5 w-5" /></button>
           <textarea
             ref={textarea}
             rows={1}
@@ -491,10 +491,10 @@ export default function ChatPage() {
             onChange={(e) => { setText(e.target.value); sendTyping(); e.target.style.height = "auto"; e.target.style.height = Math.min(e.target.scrollHeight, 140) + "px"; }}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(pointer: fine)").matches) { e.preventDefault(); submit(); } }}
             placeholder="Message"
-            className="max-h-36 min-h-11 flex-1 resize-none rounded-3xl border border-line bg-graphite px-4 py-2.5 text-[15px] outline-none focus:border-champagne/60"
+            className="max-h-36 min-h-11 flex-1 resize-none rounded-3xl border border-line bg-surface px-4 py-2.5 text-[15px] outline-none focus:border-forest/60"
           />
           {text.trim() ? (
-            <button className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-champagne text-noir" aria-label="Envoyer"><Send className="h-5 w-5" /></button>
+            <button className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-forest text-paper" aria-label="Envoyer"><Send className="h-5 w-5" /></button>
           ) : (
             <AudioRecorder onDone={sendAudio} />
           )}
@@ -508,14 +508,14 @@ export default function ChatPage() {
             <motion.div
               initial={{ y: 40 }} animate={{ y: 0 }} exit={{ y: 40 }}
               onClick={(e) => e.stopPropagation()}
-              className="safe-bottom w-full max-w-2xl rounded-t-3xl border-t border-line bg-graphite p-4"
+              className="safe-bottom w-full max-w-2xl rounded-t-3xl border-t border-line bg-surface p-4"
             >
               <div className="mb-3 flex justify-around">
                 {EMOJIS.map((e) => (
                   <button key={e} onClick={() => react(menuFor, e)} className="rounded-full p-2 text-2xl transition-transform hover:scale-125">{e}</button>
                 ))}
               </div>
-              <div className="divide-y divide-line overflow-hidden rounded-2xl bg-noir/50">
+              <div className="divide-y divide-line overflow-hidden rounded-2xl bg-paper/50">
                 <SheetBtn icon={Reply} label="Répondre" onClick={() => { setReplyTo(menuFor); setMenuFor(null); textarea.current?.focus(); }} />
                 {menuFor.body && <SheetBtn icon={Copy} label="Copier" onClick={() => { navigator.clipboard.writeText(menuFor.body!); setMenuFor(null); flash("Copié"); }} />}
                 {["text", "image", "audio"].includes(menuFor.kind) && <SheetBtn icon={Bookmark} label="Garder dans nos moments" onClick={() => saveMoment(menuFor)} />}
@@ -533,7 +533,7 @@ export default function ChatPage() {
       <Lightbox url={lightbox} onClose={() => setLightbox(null)} />
       <AnimatePresence>
         {toast && (
-          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="fixed bottom-32 left-1/2 z-50 -translate-x-1/2 rounded-full border border-line bg-graphite px-4 py-2 text-sm">
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="fixed bottom-32 left-1/2 z-50 -translate-x-1/2 rounded-full border border-line bg-surface px-4 py-2 text-sm">
             {toast}
           </motion.div>
         )}
@@ -566,7 +566,7 @@ function SearchOverlay({ onClose }: { onClose: () => void }) {
     return () => clearTimeout(t);
   }, [q]);
   return (
-    <div className="fixed inset-0 z-50 mx-auto flex max-w-2xl flex-col bg-noir">
+    <div className="fixed inset-0 z-50 mx-auto flex max-w-2xl flex-col bg-paper">
       <div className="safe-top flex items-center gap-2 border-b border-line p-3">
         <Search className="h-5 w-5 text-mute" />
         <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher dans vos messages" className="flex-1 bg-transparent py-2 outline-none" />

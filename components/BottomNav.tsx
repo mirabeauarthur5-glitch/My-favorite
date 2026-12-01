@@ -1,20 +1,25 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { MessageCircle, Sparkles, Images, Gift, Settings } from "lucide-react";
+import { Home, MessageCircle, Dices, Images, User } from "lucide-react";
 import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useSession } from "./session";
 import { cn } from "@/lib/format";
 
-const items = [
-  { href: "/chat", label: "Chat", icon: MessageCircle, type: "message" },
-  { href: "/challenges", label: "Défis", icon: Sparkles, type: "challenge" },
-  { href: "/moments", label: "Moments", icon: Images, type: "moment" },
-  { href: "/surprises", label: "Surprises", icon: Gift, type: "surprise" },
-  { href: "/settings", label: "Réglages", icon: Settings, type: "" },
-];
+/*
+  Cinq onglets (décision du plan Phase 0) : Accueil, Chat, DICE, Moments, Profil.
+  Défis, Découvrir, Surprises et MUSE s'ouvrent depuis l'accueil.
+  `match` liste les routes qui allument l'onglet ; `types` les notifications qu'il regroupe.
+*/
+export const NAV_ITEMS = [
+  { href: "/accueil", label: "Accueil", icon: Home, match: ["/accueil", "/challenges", "/surprises", "/decouvrir", "/muse"], types: ["challenge", "surprise"] },
+  { href: "/chat", label: "Chat", icon: MessageCircle, match: ["/chat"], types: ["message"] },
+  { href: "/dice", label: "DICE", icon: Dices, match: ["/dice"], types: ["dice"] },
+  { href: "/moments", label: "Moments", icon: Images, match: ["/moments"], types: ["moment"] },
+  { href: "/profil", label: "Profil", icon: User, match: ["/profil", "/settings", "/lui", "/surnoms"], types: ["nickname"] },
+] as const;
 
 export function BottomNav() {
   const path = usePathname();
@@ -39,39 +44,75 @@ export function BottomNav() {
     };
   }, [userId]);
 
-  // Mark section notifications as read when visiting it.
+  // Marque comme lues les notifications d'une section quand on la visite.
   useEffect(() => {
-    const item = items.find((i) => path.startsWith(i.href));
-    if (!item?.type || !unread[item.type]) return;
+    const section = ["message", "challenge", "surprise", "moment", "dice", "nickname"].find((t) => {
+      const route = { message: "/chat", challenge: "/challenges", surprise: "/surprises", moment: "/moments", dice: "/dice", nickname: "/surnoms" }[t]!;
+      return path.startsWith(route);
+    });
+    if (!section || !unread[section]) return;
     supabaseBrowser()
       .from("notifications")
       .update({ read_at: new Date().toISOString() })
       .is("read_at", null)
       .eq("user_id", userId)
-      .eq("type", item.type)
-      .then(() => setUnread((u) => ({ ...u, [item.type]: 0 })));
+      .eq("type", section)
+      .then(() => setUnread((u) => ({ ...u, [section]: 0 })));
   }, [path, unread, userId]);
 
   return (
-    <nav className="safe-bottom border-t border-line bg-noir/90 backdrop-blur-xl">
+    <nav aria-label="Navigation principale" className="safe-bottom border-t border-line bg-paper/95 backdrop-blur-xl md:hidden">
       <ul className="flex items-stretch justify-around px-2 pt-2">
-        {items.map(({ href, label, icon: Icon, type }) => {
-          const active = path.startsWith(href);
-          const badge = type ? unread[type] ?? 0 : 0;
+        {NAV_ITEMS.map(({ href, label, icon: Icon, match, types }) => {
+          const active = match.some((m) => path.startsWith(m));
+          const badge = types.reduce((n, t) => n + (unread[t] ?? 0), 0);
           return (
             <li key={href} className="flex-1">
-              <Link href={href} className={cn("relative flex flex-col items-center gap-1 py-1.5 text-[11px] transition-colors", active ? "text-champagne" : "text-mute hover:text-ivoire")}>
+              <Link
+                href={href}
+                aria-current={active ? "page" : undefined}
+                className={cn("relative flex min-h-[44px] flex-col items-center gap-1 py-1.5 text-xs transition-colors", active ? "text-forest" : "text-mute hover:text-ink")}
+              >
                 <span className="relative">
-                  <Icon className="h-5 w-5" strokeWidth={active ? 2 : 1.6} />
-                  {badge > 0 && <span className="absolute -right-1.5 -top-1 h-2 w-2 rounded-full bg-champagne" />}
+                  <Icon className="h-5 w-5" strokeWidth={active ? 2.2 : 1.7} />
+                  {badge > 0 && <span className="absolute -right-1.5 -top-1 h-2.5 w-2.5 rounded-full border-2 border-paper bg-terracotta" aria-label={`${badge} non lus`} />}
                 </span>
                 {label}
-                {active && <motion.span layoutId="nav-dot" className="absolute -top-2 h-0.5 w-6 rounded-full bg-champagne" />}
+                {active && <motion.span layoutId="nav-dot" className="absolute -top-2 h-0.5 w-6 rounded-full bg-forest" />}
               </Link>
             </li>
           );
         })}
       </ul>
+    </nav>
+  );
+}
+
+/** Barre latérale bureau (≥ 768 px) : les huit sections. */
+export function SideNav() {
+  const path = usePathname();
+  const links = [
+    { href: "/accueil", label: "Accueil" },
+    { href: "/chat", label: "Chat" },
+    { href: "/dice", label: "DICE" },
+    { href: "/decouvrir", label: "Découvrir" },
+    { href: "/challenges", label: "Défis" },
+    { href: "/moments", label: "Moments" },
+    { href: "/surprises", label: "Surprises" },
+    { href: "/muse", label: "MUSE" },
+    { href: "/profil", label: "Profil" },
+  ];
+  return (
+    <nav aria-label="Sections" className="hidden w-56 shrink-0 flex-col gap-1 border-r border-line px-4 py-8 md:flex">
+      <p className="mb-6 px-3 text-xs font-semibold tracking-[0.35em] text-forest">MY FAVORITE</p>
+      {links.map((l) => {
+        const active = path.startsWith(l.href);
+        return (
+          <Link key={l.href} href={l.href} aria-current={active ? "page" : undefined} className={cn("rounded-full px-4 py-2.5 text-sm transition-colors", active ? "bg-forest text-on-forest" : "text-ink hover:bg-surface-2")}>
+            {l.label}
+          </Link>
+        );
+      })}
     </nav>
   );
 }

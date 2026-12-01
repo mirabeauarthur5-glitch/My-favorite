@@ -75,7 +75,7 @@ export default function MomentsPage() {
       />
       <div className="mb-5 flex gap-2 overflow-x-auto px-5 pb-1">
         {FILTERS.map((f) => (
-          <button key={f.k} onClick={() => setFilter(f.k)} className={cn("chip shrink-0", filter === f.k && "border-champagne text-champagne")}>{f.label}</button>
+          <button key={f.k} onClick={() => setFilter(f.k)} className={cn("chip shrink-0", filter === f.k && "border-forest text-forest")}>{f.label}</button>
         ))}
       </div>
 
@@ -84,28 +84,28 @@ export default function MomentsPage() {
           <Loader2 className="mx-auto mt-10 h-6 w-6 animate-spin text-mute" />
         ) : shown.length === 0 ? (
           <div className="mt-16 text-center">
-            <CalendarHeart className="mx-auto h-10 w-10 text-champagne/70" strokeWidth={1.2} />
+            <CalendarHeart className="mx-auto h-10 w-10 text-forest/70" strokeWidth={1.2} />
             <p className="mt-4 font-serif text-2xl italic">Rien ici pour l&apos;instant.</p>
             <p className="mx-auto mt-2 max-w-xs text-sm text-mute">Garde un message, une photo, un défi relevé — ou ajoute un souvenir à la main.</p>
           </div>
         ) : (
           groups.map((g) => (
             <section key={g.month} className="mb-8">
-              <h2 className="mb-4 font-serif text-xl capitalize text-champagne">{g.month}</h2>
+              <h2 className="mb-4 font-serif text-xl capitalize text-forest">{g.month}</h2>
               <div className="columns-2 gap-3 [&>*]:mb-3">
                 {g.items.map((m) => (
                   <motion.article key={m.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="card group relative break-inside-avoid overflow-hidden">
                     {m.kind === "photo" && m.media_id && <MediaImage id={m.media_id} onOpen={setLightbox} className="!rounded-none" />}
                     <div className="p-3.5">
                       <p className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.15em] text-mute">
-                        {m.kind === "challenge" && <Sparkles className="h-3 w-3 text-champagne" />}
+                        {m.kind === "challenge" && <Sparkles className="h-3 w-3 text-forest" />}
                         {dayNum(m.happened_on)} · {nameOf(m.created_by)}
                       </p>
                       {m.title && <p className="mt-1.5 font-serif text-lg leading-tight">{m.title}</p>}
                       {m.kind === "audio" && m.media_id && <div className="mt-1 -mx-1 scale-90 origin-left"><AudioPlayer id={m.media_id} /></div>}
-                      {m.body && <p className={cn("mt-1.5 text-sm leading-relaxed text-ivoire/85", m.kind === "text" && !m.title && "font-serif text-lg italic")}>{m.body}</p>}
+                      {m.body && <p className={cn("mt-1.5 text-sm leading-relaxed text-ink/85", m.kind === "text" && !m.title && "font-serif text-lg italic")}>{m.body}</p>}
                     </div>
-                    <button onClick={() => remove(m)} className="absolute right-2 top-2 rounded-full bg-noir/70 p-1.5 text-mute opacity-0 transition-opacity hover:text-danger group-hover:opacity-100 focus:opacity-100" aria-label="Retirer">
+                    <button onClick={() => remove(m)} className="absolute right-2 top-2 rounded-full bg-paper/70 p-1.5 text-mute opacity-0 transition-opacity hover:text-danger group-hover:opacity-100 focus:opacity-100" aria-label="Retirer">
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </motion.article>
@@ -167,21 +167,21 @@ function AddMoment({ onClose, onAdded }: { userId: string; onClose: () => void; 
 
   return (
     <motion.div className="fixed inset-0 z-40 flex items-end justify-center bg-black/70" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
-      <motion.form onSubmit={save} initial={{ y: 60 }} animate={{ y: 0 }} exit={{ y: 60 }} onClick={(e) => e.stopPropagation()} className="safe-bottom max-h-[90dvh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-t-3xl border-t border-line bg-graphite p-5">
+      <motion.form onSubmit={save} initial={{ y: 60 }} animate={{ y: 0 }} exit={{ y: 60 }} onClick={(e) => e.stopPropagation()} className="safe-bottom max-h-[90dvh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-t-3xl border-t border-line bg-surface p-5">
         <div className="flex items-center justify-between">
           <h3 className="font-serif text-2xl">Nouveau moment</h3>
           <button type="button" onClick={onClose} aria-label="Fermer"><X className="h-5 w-5" /></button>
         </div>
         <div className="grid grid-cols-4 gap-2">
           {kinds.map(({ k, icon: Icon, label }) => (
-            <button type="button" key={k} onClick={() => setKind(k)} className={cn("flex flex-col items-center gap-1 rounded-2xl border py-3 text-xs", kind === k ? "border-champagne text-champagne" : "border-line text-mute")}>
+            <button type="button" key={k} onClick={() => setKind(k)} className={cn("flex flex-col items-center gap-1 rounded-2xl border py-3 text-xs", kind === k ? "border-forest text-forest" : "border-line text-mute")}>
               <Icon className="h-5 w-5" /> {label}
             </button>
           ))}
         </div>
         <input className="input" placeholder={kind === "event" ? "Ex. Notre premier appel" : "Titre (optionnel)"} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} />
         {kind === "photo" && (
-          <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-line p-6 text-sm text-mute hover:border-champagne">
+          <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-line p-6 text-sm text-mute hover:border-forest">
             <Camera className="h-5 w-5" /> {file ? file.name : "Choisir une photo"}
             <input type="file" accept="image/*" hidden onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
           </label>

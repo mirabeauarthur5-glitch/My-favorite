@@ -86,7 +86,7 @@ export default function LoginPage() {
           ) : (
             <motion.form key="code" onSubmit={verify} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="card space-y-4 p-6">
               <p className="text-sm text-mute">
-                Un email a été envoyé à <span className="text-ivoire">{email}</span>. Entre le code reçu, ou touche le lien dans l&apos;email.
+                Un email a été envoyé à <span className="text-ink">{email}</span>. Entre le code reçu, ou touche le lien dans l&apos;email.
               </p>
               <input
                 type="text"
@@ -103,10 +103,10 @@ export default function LoginPage() {
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Entrer"}
               </button>
               <div className="flex justify-between text-xs text-mute">
-                <button type="button" onClick={() => { setStep("email"); setCode(""); setError(null); }} className="hover:text-ivoire">
+                <button type="button" onClick={() => { setStep("email"); setCode(""); setError(null); }} className="hover:text-ink">
                   Changer d&apos;adresse
                 </button>
-                <button type="button" onClick={() => sendCode()} disabled={busy} className="hover:text-ivoire">
+                <button type="button" onClick={() => sendCode()} disabled={busy} className="hover:text-ink">
                   Renvoyer le code
                 </button>
               </div>

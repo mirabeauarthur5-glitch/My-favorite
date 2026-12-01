@@ -52,19 +52,19 @@ export function AudioRecorder({ onDone, maxSeconds = 300 }: { onDone: (blob: Blo
 
   if (!rec) {
     return (
-      <button type="button" onClick={start} aria-label="Enregistrer un audio" title={error ?? "Audio"} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-mute hover:text-champagne">
+      <button type="button" onClick={start} aria-label="Enregistrer un audio" title={error ?? "Audio"} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-mute hover:text-forest">
         <Mic className="h-5 w-5" />
       </button>
     );
   }
   return (
-    <div className="flex flex-1 items-center gap-3 rounded-full border border-champagne/50 bg-graphite px-3 py-1.5">
+    <div className="flex flex-1 items-center gap-3 rounded-full border border-forest/50 bg-surface px-3 py-1.5">
       <button type="button" aria-label="Annuler" onClick={() => { cancelled.current = true; rec.stop(); }} className="text-mute hover:text-danger">
         <Trash2 className="h-5 w-5" />
       </button>
       <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-danger" />
       <span className="flex-1 font-mono text-sm">{duration(elapsed * 1000)}</span>
-      <button type="button" aria-label="Envoyer l'audio" onClick={() => rec.stop()} className="flex h-9 w-9 items-center justify-center rounded-full bg-champagne text-noir">
+      <button type="button" aria-label="Envoyer l'audio" onClick={() => rec.stop()} className="flex h-9 w-9 items-center justify-center rounded-full bg-forest text-paper">
         <Send className="h-4 w-4" />
       </button>
     </div>

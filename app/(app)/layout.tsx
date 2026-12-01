@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { SessionProvider } from "@/components/session";
-import { BottomNav } from "@/components/BottomNav";
+import { BottomNav, SideNav } from "@/components/BottomNav";
 import type { Profile } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +18,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   if (!me) {
     return (
-      <main className="relative z-10 flex min-h-dvh items-center justify-center p-8 text-center">
+      <main className="flex min-h-dvh items-center justify-center p-8 text-center">
         <p className="text-mute">Ce compte n&apos;a pas accès à MY FAVORITE.</p>
       </main>
     );
@@ -26,9 +26,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <SessionProvider userId={auth.user.id} email={auth.user.email ?? ""} me={me} partner={partner}>
-      <div className="relative z-10 mx-auto flex h-dvh max-w-2xl flex-col">
-        <div className="min-h-0 flex-1">{children}</div>
-        <BottomNav />
+      <div className="mx-auto flex h-dvh max-w-6xl">
+        <SideNav />
+        <div className="mx-auto flex min-w-0 max-w-2xl flex-1 flex-col">
+          <main className="min-h-0 flex-1">{children}</main>
+          <BottomNav />
+        </div>
       </div>
     </SessionProvider>
   );

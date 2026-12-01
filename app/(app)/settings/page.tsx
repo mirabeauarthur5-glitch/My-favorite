@@ -17,8 +17,8 @@ function Toggle({ on, onChange, label, hint }: { on: boolean; onChange: (v: bool
         <span className="block text-sm">{label}</span>
         {hint && <span className="text-xs text-mute">{hint}</span>}
       </span>
-      <span className={cn("relative h-6 w-11 rounded-full transition-colors", on ? "bg-champagne" : "bg-line")}>
-        <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-ivoire transition-all", on ? "left-[22px]" : "left-0.5")} />
+      <span className={cn("relative h-6 w-11 rounded-full transition-colors", on ? "bg-forest" : "bg-line")}>
+        <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-all", on ? "left-[22px]" : "left-0.5")} />
       </span>
     </button>
   );
@@ -84,7 +84,7 @@ export default function SettingsPage() {
             <button className="btn btn-gold shrink-0" disabled={name.trim() === me.display_name}>{saved ? <Check className="h-4 w-4" /> : "OK"}</button>
           </form>
           <p className="mt-3 text-xs text-mute">{email}</p>
-          <p className="mt-1 text-xs text-mute">{partner ? <>Connecté·e avec <span className="text-ivoire">{partner.display_name}</span></> : "En attente du second membre"}</p>
+          <p className="mt-1 text-xs text-mute">{partner ? <>Connecté·e avec <span className="text-ink">{partner.display_name}</span></> : "En attente du second membre"}</p>
         </section>
 
         <section className="card divide-y divide-line overflow-hidden">

@@ -91,13 +91,13 @@ export default function SurprisesPage() {
         ) : (
           <>
             {upcoming.length > 0 && (
-              <section className="rounded-3xl border border-champagne/30 bg-graphite p-5">
+              <section className="rounded-3xl border border-forest/30 bg-surface p-5">
                 <p className="eyebrow flex items-center gap-2"><Hourglass className="h-3.5 w-3.5" /> En chemin pour toi</p>
                 <ul className="mt-3 space-y-2">
                   {upcoming.map((u) => (
                     <li key={u.id} className="flex items-center justify-between text-sm">
                       <span>{KIND[u.kind].label}</span>
-                      <span className="text-champagne">{countdown(u.available_at)}</span>
+                      <span className="text-forest">{countdown(u.available_at)}</span>
                     </li>
                   ))}
                 </ul>
@@ -117,15 +117,15 @@ export default function SurprisesPage() {
                       onClick={() => open(s)}
                       className={cn(
                         "relative flex aspect-[4/3] flex-col justify-between overflow-hidden rounded-2xl border p-4 text-left",
-                        s.opened_at ? "border-line bg-graphite" : "border-champagne/60 bg-gradient-to-br from-champagne/20 to-graphite"
+                        s.opened_at ? "border-line bg-surface" : "border-forest/60 bg-gradient-to-br from-forest/20 to-surface"
                       )}
                     >
-                      {s.opened_at ? <Mail className="h-5 w-5 text-mute" /> : <Gift className="h-6 w-6 text-champagne" />}
+                      {s.opened_at ? <Mail className="h-5 w-5 text-mute" /> : <Gift className="h-6 w-6 text-forest" />}
                       <div>
                         <p className="text-[10px] uppercase tracking-[0.15em] text-mute">{KIND[s.kind].label}</p>
                         <p className="mt-1 line-clamp-2 font-serif text-lg leading-tight">{s.opened_at || s.kind !== "surprise" ? s.title : "À ouvrir…"}</p>
                       </div>
-                      {!s.opened_at && <span className="absolute right-3 top-3 h-2 w-2 animate-pulse rounded-full bg-champagne" />}
+                      {!s.opened_at && <span className="absolute right-3 top-3 h-2 w-2 animate-pulse rounded-full bg-forest" />}
                     </motion.button>
                   ))}
                 </div>
@@ -146,7 +146,7 @@ export default function SurprisesPage() {
                           <p className="text-[10px] uppercase tracking-[0.15em] text-mute">{KIND[s.kind].label}</p>
                           <p className="truncate font-serif text-lg">{s.title}</p>
                           <p className="mt-0.5 flex items-center gap-1 text-xs text-mute">
-                            {s.cancelled_at ? <><Ban className="h-3 w-3" /> Annulée</> : s.opened_at ? <><Eye className="h-3 w-3 text-champagne" /> Ouverte {dateTime(s.opened_at)}</> : scheduled ? <><Hourglass className="h-3 w-3" /> Livraison {countdown(s.available_at)}</> : <><Check className="h-3 w-3" /> Livrée, pas encore ouverte</>}
+                            {s.cancelled_at ? <><Ban className="h-3 w-3" /> Annulée</> : s.opened_at ? <><Eye className="h-3 w-3 text-forest" /> Ouverte {dateTime(s.opened_at)}</> : scheduled ? <><Hourglass className="h-3 w-3" /> Livraison {countdown(s.available_at)}</> : <><Check className="h-3 w-3" /> Livrée, pas encore ouverte</>}
                           </p>
                         </div>
                         {!s.cancelled_at && !s.opened_at && (
@@ -184,17 +184,17 @@ function Reveal({ s, onClose }: { s: Surprise; onClose: () => void }) {
         animate={{ scale: 1, rotateX: 0, opacity: 1 }}
         transition={{ type: "spring", damping: 18 }}
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-3xl border border-champagne/50 bg-ivoire p-7 text-noir shadow-2xl"
+        className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-3xl border border-forest/50 bg-ink p-7 text-paper shadow-2xl"
       >
         <div className="flex items-start justify-between">
           <p className="text-[10px] uppercase tracking-[0.22em] text-[#8a7350]">{KIND[s.kind].label} · de {nameOf(s.sender_id)}</p>
-          <button onClick={onClose} aria-label="Fermer" className="text-noir/50"><X className="h-5 w-5" /></button>
+          <button onClick={onClose} aria-label="Fermer" className="text-paper/50"><X className="h-5 w-5" /></button>
         </div>
         <h3 className="mt-3 font-serif text-3xl leading-tight">{s.title}</h3>
         {s.body && <p className={cn("mt-4 whitespace-pre-wrap leading-relaxed", s.kind === "letter" ? "font-serif text-xl" : "text-[15px]")}>{s.body}</p>}
         {s.media_id && kind === "image" && <div className="mt-5"><MediaImage id={s.media_id} onOpen={setLightbox} /></div>}
-        {s.media_id && kind === "audio" && <div className="mt-5 rounded-2xl bg-noir px-3 text-ivoire"><AudioPlayer id={s.media_id} /></div>}
-        <p className="mt-6 text-right font-serif text-sm italic text-noir/50">{dateTime(s.available_at)}</p>
+        {s.media_id && kind === "audio" && <div className="mt-5 rounded-2xl bg-paper px-3 text-ink"><AudioPlayer id={s.media_id} /></div>}
+        <p className="mt-6 text-right font-serif text-sm italic text-paper/50">{dateTime(s.available_at)}</p>
       </motion.div>
       <Lightbox url={lightbox} onClose={() => setLightbox(null)} />
     </motion.div>
@@ -254,15 +254,15 @@ function CreateSurprise({ onClose, onCreated }: { onClose: () => void; onCreated
 
   return (
     <motion.div className="fixed inset-0 z-40 flex items-end justify-center bg-black/70" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
-      <motion.form onSubmit={send} initial={{ y: 60 }} animate={{ y: 0 }} exit={{ y: 60 }} onClick={(e) => e.stopPropagation()} className="safe-bottom max-h-[92dvh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-t-3xl border-t border-line bg-graphite p-5">
+      <motion.form onSubmit={send} initial={{ y: 60 }} animate={{ y: 0 }} exit={{ y: 60 }} onClick={(e) => e.stopPropagation()} className="safe-bottom max-h-[92dvh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-t-3xl border-t border-line bg-surface p-5">
         <div className="flex items-center justify-between">
           <h3 className="font-serif text-2xl">Préparer une surprise</h3>
           <button type="button" onClick={onClose} aria-label="Fermer"><X className="h-5 w-5" /></button>
         </div>
         <div className="grid grid-cols-2 gap-2">
           {(Object.keys(KIND) as Surprise["kind"][]).map((k) => (
-            <button type="button" key={k} onClick={() => setKind(k)} className={cn("rounded-2xl border p-3 text-left", kind === k ? "border-champagne" : "border-line")}>
-              <p className={cn("text-sm font-medium", kind === k && "text-champagne")}>{KIND[k].label}</p>
+            <button type="button" key={k} onClick={() => setKind(k)} className={cn("rounded-2xl border p-3 text-left", kind === k ? "border-forest" : "border-line")}>
+              <p className={cn("text-sm font-medium", kind === k && "text-forest")}>{KIND[k].label}</p>
               <p className="mt-0.5 text-[11px] text-mute">{KIND[k].hint}</p>
             </button>
           ))}
@@ -270,19 +270,19 @@ function CreateSurprise({ onClose, onCreated }: { onClose: () => void; onCreated
         <input className="input" placeholder="Titre" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} />
         <textarea className={cn("input", kind === "letter" ? "min-h-48 font-serif text-lg" : "min-h-24")} placeholder={kind === "letter" ? "Mon cher favori…" : "Ton message"} value={body} onChange={(e) => setBody(e.target.value)} maxLength={kind === "letter" ? 10000 : 2000} />
         <div className="flex items-center gap-2">
-          <label className={cn("btn btn-ghost cursor-pointer", file && "border-champagne text-champagne")}>
+          <label className={cn("btn btn-ghost cursor-pointer", file && "border-forest text-forest")}>
             <Camera className="h-4 w-4" /> {file ? "Photo ✓" : "Photo"}
             <input type="file" accept="image/*" hidden onChange={(e) => { setFile(e.target.files?.[0] ?? null); setAudio(null); }} />
           </label>
-          <span className={cn("flex items-center rounded-full border px-1", audio ? "border-champagne text-champagne" : "border-line")}>
+          <span className={cn("flex items-center rounded-full border px-1", audio ? "border-forest text-forest" : "border-line")}>
             {audio ? <span className="flex items-center gap-1 px-3 py-2 text-sm"><Mic className="h-4 w-4" /> Audio ✓</span> : <AudioRecorder onDone={(blob, ms) => { setAudio({ blob, ms }); setFile(null); }} />}
           </span>
         </div>
         <div>
           <p className="eyebrow mb-2">Livraison</p>
           <div className="flex gap-2">
-            <button type="button" disabled={kind === "delayed"} onClick={() => setWhen("now")} className={cn("chip", when === "now" && "border-champagne text-champagne")}>Maintenant</button>
-            <button type="button" onClick={() => setWhen("later")} className={cn("chip", when === "later" && "border-champagne text-champagne")}>Plus tard</button>
+            <button type="button" disabled={kind === "delayed"} onClick={() => setWhen("now")} className={cn("chip", when === "now" && "border-forest text-forest")}>Maintenant</button>
+            <button type="button" onClick={() => setWhen("later")} className={cn("chip", when === "later" && "border-forest text-forest")}>Plus tard</button>
           </div>
           {when === "later" && <input type="datetime-local" className="input mt-3 [color-scheme:dark]" value={at} min={toLocalInput(new Date())} onChange={(e) => setAt(e.target.value)} />}
         </div>
