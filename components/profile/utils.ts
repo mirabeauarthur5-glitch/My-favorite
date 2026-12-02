@@ -122,7 +122,7 @@ export function mmss(totalSeconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-export type LoginError = "invalid_email" | "not_authorized" | "rate_limited" | "wrong_code" | "expired" | "network" | "unknown";
+export type LoginError = "invalid_email" | "not_authorized" | "rate_limited" | "wrong_code" | "expired" | "network" | "unknown" | "wrong_password";
 
 /** Traduit une erreur Supabase Auth en état d'écran. */
 export function classifyAuthError(message: string, status?: number): LoginError {
@@ -143,6 +143,7 @@ export const LOGIN_MESSAGES: Record<LoginError, string> = {
   expired: "Ce code a expiré. Demande-en un nouveau.",
   network: "Connexion impossible. Vérifie ton réseau et réessaie.",
   unknown: "Un petit souci est survenu. Réessaie.",
+  wrong_password: "E-mail ou mot de passe incorrect. Pas encore de mot de passe ? Reçois un code.",
 };
 
 /** "HH:MM" ou "HH:MM:SS" → minutes depuis minuit ; null si invalide. */

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Bell, ChevronRight, Compass, Dices, Gift, Sparkles, Feather } from "lucide-react";
+import { Bell, ChevronRight, Compass, Dices, Gift, KeyRound, Sparkles, Feather } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useSession } from "@/components/session";
 import { MediaImage } from "@/components/media";
@@ -108,6 +108,18 @@ export default function AccueilPage() {
       </header>
 
       <Stagger step={0.07} delay={0.15} className="mt-6 space-y-4 px-5">
+        {!me.password_set && (
+          <Item>
+            <Link href="/mot-de-passe" className="card flex items-center gap-4 border-gold-soft p-4">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface-2 text-forest"><KeyRound className="h-5 w-5" aria-hidden /></span>
+              <span className="flex-1">
+                <span className="block font-medium text-ink">Choisis ton mot de passe</span>
+                <span className="block text-sm text-mute">La prochaine fois, tu entres sans attendre d&apos;e-mail.</span>
+              </span>
+              <ChevronRight className="h-5 w-5 text-mute" aria-hidden />
+            </Link>
+          </Item>
+        )}
         <Item>
           <MotionLink href="/dice" whileTap={{ scale: 0.985 }} transition={SPRING.snappy} className="card-hero relative flex items-center gap-4 overflow-hidden p-5">
             <Shimmer />

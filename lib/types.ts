@@ -7,6 +7,7 @@ export type Profile = {
   bio?: string | null;
   birthday?: string | null;
   words?: string[] | null;
+  password_set?: boolean;
 };
 
 export type MediaAsset = {

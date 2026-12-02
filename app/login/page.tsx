@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence, useAnimationControls, useReducedMotion } from "framer-motion";
-import { ArrowRight, Check, Loader2, Mail } from "lucide-react";
+import { ArrowRight, Check, Eye, EyeOff, KeyRound, Loader2, Mail } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { Monogram } from "@/components/Monogram";
 import { LiveMascot } from "@/components/motion";
@@ -12,7 +12,10 @@ import { LOGIN_MESSAGES, OTP_RESEND_S, OTP_VALIDITY_S, classifyAuthError, mmss, 
 
 export default function LoginPage() {
   const router = useRouter();
-  const [step, setStep] = useState<"email" | "code">("email");
+  // « password » par défaut ; « email » (code) pour la première connexion ou un mot de passe oublié.
+  const [step, setStep] = useState<"password" | "email" | "code">("password");
+  const [password, setPassword] = useState("");
+  const [showPwd, setShowPwd] = useState(false);
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -31,7 +34,7 @@ export default function LoginPage() {
   }, [error, reduce, shake]);
 
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("e") === "lien") setError("expired");
+    if (new URLSearchParams(window.location.search).get("e") === "lien") { setStep("email"); setError("expired"); }
   }, []);
 
   useEffect(() => {
@@ -67,6 +70,38 @@ export default function LoginPage() {
     setStep("code");
   }
 
+  async function enter() {
+    // Petit éclat de réussite (< 600 ms) avant d'entrer.
+    setSuccess(true);
+    haptic(15);
+    if (!reduce) await new Promise((r) => setTimeout(r, 420));
+    router.replace("/accueil");
+    router.refresh();
+  }
+
+  async function signInWithPassword(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    const clean = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) return setError("invalid_email");
+    if (!password) return setError("wrong_password");
+    setBusy(true);
+    const { error: err } = await supabaseBrowser().auth.signInWithPassword({ email: clean, password });
+    setBusy(false);
+    if (err) {
+      const kind = classifyAuthError(err.message, err.status);
+      // Même message que l'adresse existe ou non, et qu'un mot de passe soit défini ou non.
+      return setError(kind === "rate_limited" || kind === "network" ? kind : "wrong_password");
+    }
+    await enter();
+  }
+
+  function useCode() {
+    setError(null);
+    setPassword("");
+    setStep("email");
+  }
+
   async function verify(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -82,12 +117,7 @@ export default function LoginPage() {
       const kind = classifyAuthError(err.message, err.status);
       return setError(kind === "not_authorized" ? "wrong_code" : kind);
     }
-    // Petit éclat de réussite (< 600 ms) avant d'entrer.
-    setSuccess(true);
-    haptic(15);
-    if (!reduce) await new Promise((r) => setTimeout(r, 420));
-    router.replace("/accueil");
-    router.refresh();
+    await enter();
   }
 
   return (
@@ -112,17 +142,49 @@ export default function LoginPage() {
               key={success ? "ok" : step}
               size={72}
               wave={success || step === "code"}
-              mood={success ? "happy" : error === "wrong_code" || error === "expired" ? "sad" : step === "code" ? "happy" : "curious"}
+              mood={success ? "happy" : error === "wrong_code" || error === "expired" || error === "wrong_password" ? "sad" : step === "code" ? "happy" : "curious"}
             />
           </motion.div>
 
           <motion.div animate={shake}>
             <AnimatePresence mode="wait">
-              {step === "email" ? (
-                <motion.form key="email" noValidate onSubmit={sendCode} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="card space-y-4 p-6">
+              {step === "password" ? (
+                <motion.form key="password" noValidate onSubmit={signInWithPassword} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="card space-y-4 p-6">
                   <div>
                     <h2 className="font-serif text-2xl text-ink">Bon retour.</h2>
-                    <p className="mt-1 text-sm text-mute">Reçois un code de connexion par e-mail.</p>
+                    <p className="mt-1 text-sm text-mute">Ton e-mail et ton mot de passe.</p>
+                  </div>
+                  <div>
+                    <label className="eyebrow mb-2 block" htmlFor="email">Adresse e-mail</label>
+                    <div className="relative">
+                      <Mail className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-mute" aria-hidden />
+                      <input id="email" name="email" type="email" inputMode="email" autoComplete="username" autoFocus aria-invalid={error === "invalid_email"} aria-describedby={error ? "login-error" : undefined} className="input pl-11" placeholder="toi@exemple.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="eyebrow mb-2 block" htmlFor="password">Mot de passe</label>
+                    <div className="relative">
+                      <KeyRound className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-mute" aria-hidden />
+                      <input id="password" name="password" type={showPwd ? "text" : "password"} autoComplete="current-password" aria-invalid={error === "wrong_password"} aria-describedby={error ? "login-error" : undefined} className="input pl-11 pr-12" value={password} onChange={(e) => setPassword(e.target.value)} />
+                      <button type="button" onClick={() => setShowPwd((v) => !v)} aria-label={showPwd ? "Masquer le mot de passe" : "Afficher le mot de passe"} aria-pressed={showPwd} className="absolute right-1 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-mute hover:text-ink">
+                        {showPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                  </div>
+                  <button className="btn btn-primary w-full" disabled={busy}>
+                    {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <>Entrer <ArrowRight className="h-4 w-4" /></>}
+                  </button>
+                  <div className="border-t border-line pt-3 text-center">
+                    <button type="button" onClick={useCode} className="min-h-[44px] text-sm text-forest underline-offset-4 hover:underline">
+                      Première connexion ou mot de passe oublié&nbsp;? Recevoir un code
+                    </button>
+                  </div>
+                </motion.form>
+              ) : step === "email" ? (
+                <motion.form key="email" noValidate onSubmit={sendCode} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="card space-y-4 p-6">
+                  <div>
+                    <h2 className="font-serif text-2xl text-ink">Un code, par e-mail.</h2>
+                    <p className="mt-1 text-sm text-mute">Pour ta première connexion, ou si tu as oublié ton mot de passe.</p>
                   </div>
                   <label className="eyebrow block" htmlFor="email">Adresse e-mail</label>
                   <div className="relative">
@@ -132,6 +194,11 @@ export default function LoginPage() {
                   <button className="btn btn-primary w-full" disabled={busy}>
                     {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <>Recevoir mon code <ArrowRight className="h-4 w-4" /></>}
                   </button>
+                  <div className="border-t border-line pt-3 text-center">
+                    <button type="button" onClick={() => { setError(null); setStep("password"); }} className="min-h-[44px] text-sm text-forest underline-offset-4 hover:underline">
+                      J&apos;ai déjà un mot de passe
+                    </button>
+                  </div>
                 </motion.form>
               ) : (
                 <motion.form key="code" onSubmit={verify} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="card space-y-4 p-6">

@@ -22,7 +22,7 @@ export const NAV_ITEMS = [
   { href: "/chat", label: "Chat", icon: MessageCircle, match: ["/chat"], types: ["message"] },
   { href: "/dice", label: "DICE", icon: Dices, match: ["/dice"], types: ["dice"] },
   { href: "/moments", label: "Moments", icon: Images, match: ["/moments"], types: ["moment"] },
-  { href: "/profil", label: "Profil", icon: User, match: ["/profil", "/settings", "/lui", "/surnoms"], types: ["nickname", "encourage"] },
+  { href: "/profil", label: "Profil", icon: User, match: ["/profil", "/settings", "/lui", "/surnoms", "/mot-de-passe"], types: ["nickname", "encourage"] },
 ] as const;
 
 /** Type de notification → route dont la visite les marque comme lues. */

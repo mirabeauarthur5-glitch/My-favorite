@@ -48,6 +48,11 @@ Navigation : 5 onglets (Accueil, Chat, DICE, Moments, Profil) + barre latérale 
 - Première ouverture : `/bienvenue` (clé `localStorage["mf-onboarded"]`), écran de lancement en PWA installée (`components/onboarding`), « Revoir la présentation » dans Réglages.
 - À vérifier sur vrais téléphones : dés 3D et enveloppe (CSS preserve-3d, Safari iOS), zooms photo partagés, fluidité du chat et de Moments sur Android milieu de gamme.
 
+## Connexion
+- Écran par défaut : **e-mail + mot de passe** (`signInWithPassword`, message d'erreur neutre). Lien « Première connexion ou mot de passe oublié ? Recevoir un code » → code à 6 chiffres par e-mail (inchangé).
+- Après la 1re connexion par code, carte « Choisis ton mot de passe » sur l'Accueil tant que `profiles.password_set` est faux ; page `/mot-de-passe` (min. 8 caractères, `updateUser`) aussi accessible depuis Réglages → Connexion.
+- Modèles d'e-mail : **non modifiables** sur l'offre gratuite avec l'envoi intégré (erreur Supabase `entitlement_required`) → les e-mails partent avec les modèles par défaut de Supabase. `supabase/templates/bienvenue.html` (Confirm signup) et `code-connexion.html` (Magic Link) sont prêts pour le jour où un SMTP (domaine + Resend) est branché.
+
 ## Notifications push
 Ligne dans `notifications` → déclencheur `pg_net` → `POST /api/push/dispatch` (en-tête `x-dispatch-secret`) → `push_claim(secret)` réserve les envois (préférences + heures calmes, fuseau Africa/Brazzaville) → web-push. Filet pg_cron chaque minute. Secrets Vault : `push_dispatch_secret`, `push_dispatch_url`. Messages de chat groupés (une notification non lue à la fois). Abonnement : Réglages → « Notifications sur cet appareil » (iPhone : app installée sur l'écran d'accueil).
 

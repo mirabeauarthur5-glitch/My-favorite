@@ -1,0 +1,73 @@
+<!doctype html>
+<!-- Modèle Supabase « Confirm signup » (e-mail de bienvenue, Go template) : la version « lui » s'affiche pour l'adresse du créateur, la version « elle » pour toutes les autres. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light only">
+<title>Bienvenue dans MY FAVORITE</title>
+</head>
+<body style="margin:0;padding:0;background:#F8F4E9;">
+  <!-- Texte d'aperçu (affiché dans la liste des e-mails) -->
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">Bienvenue chez vous. Ton code : {{ .Token }} — valable 5 minutes.</div>
+
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F8F4E9;">
+    <tr>
+      <td align="center" style="padding:40px 16px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:480px;">
+
+          <!-- Monogramme -->
+          <tr>
+            <td align="center" style="padding-bottom:16px;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td align="center" valign="middle" width="64" height="64" style="width:64px;height:64px;border-radius:32px;background:#2A4137;color:#F8F4E9;font-family:Georgia,'Times New Roman',serif;font-size:22px;letter-spacing:1px;">MF</td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:bold;letter-spacing:4px;color:#2A4137;padding-bottom:28px;">MY FAVORITE</td>
+          </tr>
+
+          <!-- Carte -->
+          <tr>
+            <td style="background:#FFFDF8;border:1px solid #DDD3BF;border-radius:20px;padding:32px 28px;">
+              <h1 style="margin:0 0 8px;font-family:Georgia,'Times New Roman',serif;font-weight:normal;font-size:28px;line-height:1.2;color:#1F2F28;">{{ if eq .Email "mirabeauarthur242@gmail.com" }}Bienvenue chez toi, beau brun.{{ else }}Bienvenue chez nous, belle inconnue.{{ end }}</h1>
+              <p style="margin:0 0 24px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#5F665E;">{{ if eq .Email "mirabeauarthur242@gmail.com" }}Ton espace est prêt. Voici ton premier code pour y entrer.{{ else }}Quelqu'un t'a réservé une place, rien qu'à toi. Voici ton premier code pour entrer.{{ end }}</p>
+
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td align="center" style="background:#EDE6D6;border-radius:14px;padding:20px 12px;font-family:'Courier New',Courier,monospace;font-size:34px;font-weight:bold;letter-spacing:10px;color:#2A4137;">{{ .Token }}</td>
+                </tr>
+              </table>
+
+              <p style="margin:20px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#5F665E;">Il s'autodétruit dans <strong style="color:#1F2F28;">5 minutes</strong>. {{ if eq .Email "mirabeauarthur242@gmail.com" }}Comme ta patience quand elle ne répond pas.{{ else }}Comme mes bonnes résolutions quand tu souris.{{ end }}</p>
+              <p style="margin:16px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#5F665E;">Une fois entré·e, choisis ton mot de passe&nbsp;: la prochaine fois, plus besoin d'attendre un e-mail.</p>
+
+              <!-- Lien de secours -->
+              <p style="margin:24px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#5F665E;">{{ if eq .Email "mirabeauarthur242@gmail.com" }}Trop pressé pour recopier&nbsp;?{{ else }}Trop pressée pour recopier&nbsp;?{{ end }}</p>
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:12px;">
+                <tr>
+                  <td align="center" style="border-radius:999px;background:#2A4137;">
+                    <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email" style="display:inline-block;padding:13px 26px;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;color:#F8F4E9;text-decoration:none;border-radius:999px;">Me rejoindre</a>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Pied -->
+          <tr>
+            <td align="center" style="padding:24px 12px 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;color:#5F665E;">
+              Ce n'est pas toi&nbsp;? Alors ignore ce message, la porte reste fermée.<br>
+              MY FAVORITE — rien que nous deux.
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

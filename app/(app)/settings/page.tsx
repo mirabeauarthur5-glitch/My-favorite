@@ -164,6 +164,12 @@ export default function SettingsPage() {
           <Link href="/bienvenue" className="mt-4 inline-flex min-h-[44px] items-center text-sm text-forest underline-offset-4 hover:underline">Revoir la présentation</Link>
         </section>
 
+        <section className="card p-5">
+          <p className="eyebrow mb-2">Connexion</p>
+          <p className="mb-3 text-sm text-mute">{me.password_set ? "Tu te connectes avec ton e-mail et ton mot de passe. Le code par e-mail reste disponible en secours." : "Choisis un mot de passe pour entrer sans attendre d'e-mail."}</p>
+          <Link href="/mot-de-passe" className="btn btn-ghost">{me.password_set ? "Changer de mot de passe" : "Choisir un mot de passe"}</Link>
+        </section>
+
         <section className="card divide-y divide-line overflow-hidden">
           <p className="eyebrow px-4 pb-2 pt-4">Confidentialité</p>
           <Toggle on={me.show_presence} onChange={(v) => updateProfile({ show_presence: v })} label="Afficher quand je suis en ligne" hint="Prend effet au prochain chargement du chat" />

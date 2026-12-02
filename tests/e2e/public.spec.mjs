@@ -94,14 +94,19 @@ test("d'autres pages privées redirigent aussi vers /login", async () => {
   await context.close();
 });
 
-test("la page de connexion affiche le titre, le champ e-mail et le bouton", async () => {
+test("la page de connexion affiche le titre, l'e-mail, le mot de passe et le bouton", async () => {
   const { context, page } = await newPage();
   await page.goto(`${BASE}/login`);
   await page.getByRole("heading", { level: 1, name: "MY FAVORITE" }).waitFor();
   const email = page.getByLabel("Adresse e-mail");
   assert.equal(await email.getAttribute("type"), "email");
   assert.ok(await email.isVisible());
-  assert.ok(await page.getByRole("button", { name: /Recevoir mon code/ }).isVisible());
+  assert.equal(await page.getByLabel("Mot de passe", { exact: true }).getAttribute("type"), "password");
+  assert.ok(await page.getByRole("button", { name: /^Entrer/ }).isVisible());
+  // Le code par e-mail reste accessible (première connexion ou oubli).
+  await page.getByRole("button", { name: /Recevoir un code/ }).click();
+  // Transition animée entre les deux formulaires : on attend le second.
+  await page.getByRole("button", { name: /Recevoir mon code/ }).waitFor();
   assert.equal(await page.locator("html").getAttribute("lang"), "fr");
   await context.close();
 });
@@ -109,6 +114,8 @@ test("la page de connexion affiche le titre, le champ e-mail et le bouton", asyn
 test("une adresse invalide affiche un message de validation", async () => {
   const { context, page } = await newPage();
   await page.goto(`${BASE}/login`);
+  await page.getByRole("button", { name: /Recevoir un code/ }).click();
+  await page.getByRole("button", { name: /Recevoir mon code/ }).waitFor();
   await page.getByLabel("Adresse e-mail").fill("pas-une-adresse");
   await page.getByRole("button", { name: /Recevoir mon code/ }).click();
   const alert = page.locator("#login-error[role=alert]");
