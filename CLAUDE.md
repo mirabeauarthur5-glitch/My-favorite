@@ -18,7 +18,7 @@ Plan d'origine : doc « MY FAVORITE — Phase 0 : audit et plan » (artifact cla
 | E-mails | **Envoi intégré de Supabase** (2 e-mails/heure, gratuit) depuis le 2026-12-01. Brevo abandonné : un expéditeur @gmail.com est rejeté/spam par Gmail (règle DMARC). Réglages Brevo conservés pour mémoire : hôte `smtp-relay.brevo.com:587`, identifiant `b397af001@smtp-brevo.com` |
 
 Variables Vercel présentes : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `PUSH_DISPATCH_SECRET`, `BREVO_SMTP_KEY` (non utilisée par le code : les e-mails passent par Supabase).
-Gemini : `GEMINI_API_KEY_PRIMARY` + `GEMINI_MODEL` présents ; `_SECONDARY` / `_TERTIARY` facultatifs (repli). `SUPABASE_SERVICE_ROLE_KEY` n'est pas configurée.
+Gemini : `GEMINI_API_KEY_PRIMARY` (projet Google 1014130497887) + `GEMINI_API_KEY_SECONDARY` (projet 382607427257, repli sur 429/5xx/délai) + `GEMINI_MODEL` présents ; `_TERTIARY` facultatif. `SUPABASE_SERVICE_ROLE_KEY` n'est pas configurée.
 
 Supabase Auth (réglé via l'API de gestion) : code e-mail **6 chiffres**, valable **300 s**, Site URL = prod, redirections prod + préversions. Modèles « Magic Link » et « Confirm signup » = `supabase/templates/code-connexion.html` (version « elle » / version « lui » selon `.Email`, ton joueur ; objets personnalisés aussi). Si l'e-mail du créateur change, le mettre à jour dans le modèle **et** dans les objets.
 
