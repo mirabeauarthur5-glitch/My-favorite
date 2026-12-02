@@ -45,7 +45,7 @@ Le service worker n'est enregistré qu'en production (`npm run build && npm star
 | `GEMINI_API_KEY_SECONDARY` | non | Clé de repli, utilisée seulement sur 429 / 5xx / délai dépassé. |
 | `GEMINI_API_KEY_TERTIARY` | non | Second repli. |
 | `GEMINI_API_KEY` | non | Ancienne variable unique, lue si `GEMINI_API_KEY_PRIMARY` est absente. |
-| `GEMINI_MODEL` | non | Modèle (défaut : `gemini-2.5-flash`). |
+| `GEMINI_MODEL` | non | Modèle (défaut : `gemini-3.5-flash-lite`). |
 | `GEMINI_TIMEOUT_MS` | non | Délai par appel (défaut : 20000). |
 | `GEMINI_MAX_RETRIES` | non | Nombre de bascules vers la clé suivante (défaut 2, max 3). |
 

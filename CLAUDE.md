@@ -7,7 +7,7 @@ Plan d'origine : doc « MY FAVORITE — Phase 0 : audit et plan » (artifact cla
 - Refonte complète livrée et **en production** : https://my-favorite-eight.vercel.app (branche `main` = `refonte-v2`).
 - Compte créateur inscrit et connecté. **Il manque l'e-mail de la partenaire** (le propriétaire le donne plus tard) → l'ajouter :
   `insert into public.authorized_members (email) values ('<son e-mail>');` (rôle `partner` par défaut, 2 membres max).
-- Clé Gemini **pas encore** ajoutée sur Vercel → MUSE affiche « se repose », DICE utilise sa bibliothèque de 72 questions.
+- Clé Gemini **ajoutée** sur Vercel le 2026-12-02 (`GEMINI_API_KEY_PRIMARY`, format `AQ.…`, marche sur l'API AI Studio `generativelanguage.googleapis.com`) avec `GEMINI_MODEL=gemini-3.5-flash-lite` (gemini-2.5-flash n'est plus ouvert aux nouveaux comptes). MUSE, l'analyse et les questions DICE générées sont actifs.
 
 ## Infra
 | Service | Référence |
@@ -18,7 +18,7 @@ Plan d'origine : doc « MY FAVORITE — Phase 0 : audit et plan » (artifact cla
 | E-mails | **Envoi intégré de Supabase** (2 e-mails/heure, gratuit) depuis le 2026-12-01. Brevo abandonné : un expéditeur @gmail.com est rejeté/spam par Gmail (règle DMARC). Réglages Brevo conservés pour mémoire : hôte `smtp-relay.brevo.com:587`, identifiant `b397af001@smtp-brevo.com` |
 
 Variables Vercel présentes : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `PUSH_DISPATCH_SECRET`, `BREVO_SMTP_KEY` (non utilisée par le code : les e-mails passent par Supabase).
-À ajouter quand disponible : `GEMINI_API_KEY_PRIMARY` (+ `_SECONDARY`, `_TERTIARY`, `GEMINI_MODEL`). `SUPABASE_SERVICE_ROLE_KEY` n'est pas configurée.
+Gemini : `GEMINI_API_KEY_PRIMARY` + `GEMINI_MODEL` présents ; `_SECONDARY` / `_TERTIARY` facultatifs (repli). `SUPABASE_SERVICE_ROLE_KEY` n'est pas configurée.
 
 Supabase Auth (réglé via l'API de gestion) : code e-mail **6 chiffres**, valable **300 s**, Site URL = prod, redirections prod + préversions. Modèles « Magic Link » et « Confirm signup » = `supabase/templates/code-connexion.html` (version « elle » / version « lui » selon `.Email`, ton joueur ; objets personnalisés aussi). Si l'e-mail du créateur change, le mettre à jour dans le modèle **et** dans les objets.
 
@@ -69,7 +69,6 @@ Conventions git : commits en français, branche de travail `refonte-v2`, prod = 
 - **Domaine pour les e-mails** : le propriétaire cherche un domaine (gratuit : DigitalPlat `.dpdns.org`, EU.org ; ou ~1–3 € chez Porkbun). Ensuite : DNS sur Cloudflare, Resend (gratuit) avec DKIM/SPF/DMARC, SMTP Resend dans Supabase, expéditeur `bonjour@<domaine>`. Pas de Google (refusé par le propriétaire).
 - Si l'envoi intégré ignore les modèles personnalisés (e-mail en anglais avec seulement un lien), le lien marche quand même : `/auth/confirm` gère `code` et `token_hash`. Peut-être inviter la partenaire dans l'équipe Supabase pour que l'envoi intégré lui parvienne.
 - Ajouter l'e-mail de la partenaire (voir plus haut).
-- Ajouter la clé Gemini sur Vercel.
 - Vérifier sur de vrais téléphones : push iPhone, micro, e-mails (procédures dans le README).
 - Suppression du compte de connexion lui-même (auth.users) : demande la clé service_role, non configurée ; aujourd'hui seules les données sont effacées.
 - Pas encore de tests e2e connectés (seulement les pages publiques).

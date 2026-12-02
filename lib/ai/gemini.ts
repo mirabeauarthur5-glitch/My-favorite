@@ -38,7 +38,7 @@ export function geminiConfigured() {
   return keys().length > 0;
 }
 
-const MODEL = () => process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const MODEL = () => process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const TIMEOUT = () => Number(process.env.GEMINI_TIMEOUT_MS || 20000);
 const MAX_RETRIES = () => Math.min(3, Number(process.env.GEMINI_MAX_RETRIES || 2));
 
