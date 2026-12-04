@@ -5,8 +5,7 @@ Plan d'origine : doc « MY FAVORITE — Phase 0 : audit et plan » (artifact cla
 
 ## État au 2026-12-01
 - Refonte complète livrée et **en production** : https://my-favorite-eight.vercel.app (branche `main` = `refonte-v2`).
-- Compte créateur inscrit et connecté. **Il manque l'e-mail de la partenaire** (le propriétaire le donne plus tard) → l'ajouter :
-  `insert into public.authorized_members (email) values ('<son e-mail>');` (rôle `partner` par défaut, 2 membres max).
+- Compte créateur inscrit et connecté. E-mail de la partenaire **ajouté** à `authorized_members` le 2026-12-04 (rôle `partner`, les 2 places sont prises). Son compte se crée à sa première connexion par code.
 - Clé Gemini **ajoutée** sur Vercel le 2026-12-02 (`GEMINI_API_KEY_PRIMARY`, format `AQ.…`, marche sur l'API AI Studio `generativelanguage.googleapis.com`) avec `GEMINI_MODEL=gemini-3.5-flash-lite` (gemini-2.5-flash n'est plus ouvert aux nouveaux comptes). MUSE, l'analyse et les questions DICE générées sont actifs.
 
 ## 2026-12-04 — améliorations (branche `ameliorations-2026-12-04`)
@@ -76,7 +75,6 @@ Conventions git : commits en français, branche de travail `refonte-v2`, prod = 
 ## Reste à faire
 - **Domaine pour les e-mails** : le propriétaire cherche un domaine (gratuit : DigitalPlat `.dpdns.org`, EU.org ; ou ~1–3 € chez Porkbun). Ensuite : DNS sur Cloudflare, Resend (gratuit) avec DKIM/SPF/DMARC, SMTP Resend dans Supabase, expéditeur `bonjour@<domaine>`. Pas de Google (refusé par le propriétaire).
 - Si l'envoi intégré ignore les modèles personnalisés (e-mail en anglais avec seulement un lien), le lien marche quand même : `/auth/confirm` gère `code` et `token_hash`. Peut-être inviter la partenaire dans l'équipe Supabase pour que l'envoi intégré lui parvienne.
-- Ajouter l'e-mail de la partenaire (voir plus haut).
 - Vérifier sur de vrais téléphones : push iPhone, micro, e-mails (procédures dans le README).
 - Suppression du compte de connexion lui-même (auth.users) : demande la clé service_role, non configurée ; aujourd'hui seules les données sont effacées.
 - Pas encore de tests e2e connectés (seulement les pages publiques).
