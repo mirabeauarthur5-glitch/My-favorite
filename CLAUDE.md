@@ -9,6 +9,14 @@ Plan d'origine : doc « MY FAVORITE — Phase 0 : audit et plan » (artifact cla
   `insert into public.authorized_members (email) values ('<son e-mail>');` (rôle `partner` par défaut, 2 membres max).
 - Clé Gemini **ajoutée** sur Vercel le 2026-12-02 (`GEMINI_API_KEY_PRIMARY`, format `AQ.…`, marche sur l'API AI Studio `generativelanguage.googleapis.com`) avec `GEMINI_MODEL=gemini-3.5-flash-lite` (gemini-2.5-flash n'est plus ouvert aux nouveaux comptes). MUSE, l'analyse et les questions DICE générées sont actifs.
 
+## 2026-12-04 — améliorations (branche `ameliorations-2026-12-04`)
+- **Version précédente conservée** : branche `sauvegarde/v1-2026-12-04` (= commit `360b22e`, l'ancienne prod). Retour arrière : la redéployer, ou « Instant Rollback » dans Vercel.
+- Sécurité : zod 4.6.7, overrides `postcss` ^8.5.34 et `sharp` ^0.35.6 → `npm audit --omit=dev` = 0 faille. `lib/http.ts` borne la taille des corps JSON des routes API (413) avant Zod.
+- **Nos dates** (`/dates`, carte sur l'Accueil, ligne dans Profil) : table `couple_dates` (kind `together`|`yearly`|`once`, une seule `together`, 200 max, auteur figé), migration `20261204000100_nos_dates.sql` **appliquée**. Logique dans `lib/dates.ts` (fuseau Brazzaville, 29 février). Les anniversaires viennent de `profiles.birthday`. Inspiré du compteur « D-day » des apps de couple ; c'est un repère, pas un score.
+- Profil créateur renommé **« Mirabeau Arthur »** (demande du propriétaire). « Parlons de … » affiche le **nom complet** (`fullName`), pas le prénom seul.
+- Accueil de la personne invitée : fin de `/bienvenue` = « Bienvenue chez toi. {hôte} a préparé cet espace pour toi » ; carte `components/ChezToi.tsx` sur l'Accueil (prénom, photo, anniversaire, ambiance ; coches, aucun compteur ; fermable, clé `mf-chez-toi-ferme`), jamais montrée au créateur. Un nom encore égal au début de l'e-mail n'est pas affiché dans la salutation.
+- Next.js 15.5.29 = dernier correctif de la branche 15. La branche 15 approche de sa fin de support : prévoir une migration vers Next 16 (chantier séparé, à tester).
+
 ## Infra
 | Service | Référence |
 |---|---|
@@ -24,7 +32,7 @@ Supabase Auth (réglé via l'API de gestion) : code e-mail **6 chiffres**, valab
 
 ## Stack et structure
 Next.js 15 App Router, React 19, TypeScript strict, Tailwind 4, Supabase (Auth OTP e-mail, Postgres + RLS, Realtime, Storage privé, pg_cron, pg_net, Vault), framer-motion, lucide-react, zod, web-push, Vitest.
-- `app/(app)/` : accueil, chat, dice, decouvrir, challenges, moments, surprises, muse, profil, surnoms, lui, settings.
+- `app/(app)/` : accueil, chat, dice, decouvrir, challenges, moments, surprises, muse, profil, surnoms, lui, settings, dates.
 - `app/api/` : `dice/question`, `muse/chat`, `analysis`, `push/dispatch` (public dans le middleware, protégé par secret).
 - `lib/ai/gemini.ts` : service Gemini commun (3 clés, repli sur 429/5xx/délai, jamais de contenu journalisé).
 - `supabase/migrations/` : historique complet, **tout est appliqué** sur la base. Nouvelle migration = fichier ici + `apply_migration`.

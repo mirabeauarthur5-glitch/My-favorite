@@ -18,7 +18,7 @@ const CHROMELESS = ["/bienvenue"];
   `match` liste les routes qui allument l'onglet ; `types` les notifications qu'il regroupe.
 */
 export const NAV_ITEMS = [
-  { href: "/accueil", label: "Accueil", icon: Home, match: ["/accueil", "/challenges", "/surprises", "/decouvrir", "/muse"], types: ["challenge", "challenge_done", "surprise"] },
+  { href: "/accueil", label: "Accueil", icon: Home, match: ["/accueil", "/challenges", "/surprises", "/decouvrir", "/muse", "/dates"], types: ["challenge", "challenge_done", "surprise"] },
   { href: "/chat", label: "Chat", icon: MessageCircle, match: ["/chat"], types: ["message"] },
   { href: "/dice", label: "DICE", icon: Dices, match: ["/dice"], types: ["dice"] },
   { href: "/moments", label: "Moments", icon: Images, match: ["/moments"], types: ["moment"] },

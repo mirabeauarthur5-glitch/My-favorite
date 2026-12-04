@@ -10,6 +10,9 @@ import { cn } from "@/lib/format";
 import { ChatIllustration, GiftIllustration, PlayIllustration } from "./Illustrations";
 import { MonogramDraw } from "./MonogramDraw";
 import { markOnboarded } from "./storage";
+import { useSession } from "@/components/session";
+import { useCreatorId } from "@/components/profile/hooks";
+import { fullName } from "@/components/profile/utils";
 
 /*
   Accueil guidé du premier lancement sur un appareil.
@@ -47,6 +50,11 @@ export function OnboardingFlow() {
   const router = useRouter();
   const reduce = useReducedMotion();
   const [[step, dir], setState] = useState<[number, number]>([0, 1]);
+  const { userId, partner } = useSession();
+  const creatorId = useCreatorId();
+  // Personne invitée : l'écran final lui souhaite la bienvenue chez elle, au nom de l'hôte.
+  const isGuest = !!creatorId && creatorId !== userId;
+  const host = isGuest && partner?.id === creatorId ? fullName(partner.display_name, "") : "";
 
   const go = useCallback((next: number) => {
     setState(([cur]) => {
@@ -117,15 +125,19 @@ export function OnboardingFlow() {
             onDragEnd={onDragEnd}
             aria-live="polite"
             aria-roledescription="diapositive"
-            aria-label={isFinal ? "Votre espace est prêt" : `${step + 1} sur ${STEPS.length}`}
+            aria-label={isFinal ? (isGuest ? "Bienvenue chez toi" : "Votre espace est prêt") : `${step + 1} sur ${STEPS.length}`}
             className="absolute inset-0 flex touch-pan-y flex-col items-center justify-center px-6 text-center"
           >
             {isFinal ? (
               <>
                 <MonogramDraw size={128} />
                 <motion.div initial={{ opacity: 0, y: reduce ? 0 : 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reduce ? 0 : 0.7, duration: DURATION.slow, ease: EASE }}>
-                  <h1 className="mt-8 font-serif text-4xl leading-tight text-ink">Votre espace est prêt.</h1>
-                  <p className="mx-auto mt-3 max-w-xs text-base text-mute">Tout est en place. Il ne manque plus que vous deux.</p>
+                  <h1 className="mt-8 font-serif text-4xl leading-tight text-ink">{isGuest ? "Bienvenue chez toi." : "Votre espace est prêt."}</h1>
+                  <p className="mx-auto mt-3 max-w-xs text-base text-mute">
+                    {isGuest
+                      ? `${host || "Il"} a préparé cet espace pour toi. Il ne manquait plus que toi.`
+                      : "Tout est en place. Il ne manque plus que vous deux."}
+                  </p>
                 </motion.div>
                 <motion.div className="mt-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: reduce ? 0 : 1, duration: DURATION.base }}>
                   <LiveMascot size={76} mood="happy" wave />

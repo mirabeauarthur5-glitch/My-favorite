@@ -87,6 +87,10 @@ begin
     execute $q$insert into public.dice_answers (turn_id, user_id, body, is_private)
       values ('00000000-0000-4000-c000-000000000002', '00000000-0000-4000-a000-00000000000a', 'réponse privée de A', true)$q$;
   end if;
+  if to_regclass('public.couple_dates') is not null then
+    execute $q$insert into public.couple_dates (kind, title, on_date, created_by)
+      values ('together', 'Notre début', '2023-02-14', '00000000-0000-4000-a000-00000000000a')$q$;
+  end if;
   if to_regclass('public.muse_memories') is not null then
     execute $q$insert into public.muse_memories (user_id, ct, nonce)
       values ('00000000-0000-4000-a000-00000000000a', 'chiffre', 'nonce-de-test-1')$q$;
@@ -112,7 +116,7 @@ begin
   if public.is_member() then raise exception 'RLS FAIL: S est considéré comme membre'; end if;
   foreach t in array array['messages','moments','surprises','profiles','conversations','media_assets',
                            'challenges','challenge_templates','notifications',
-                           'dice_answers','dice_sessions','muse_memories','nicknames','about_sections'] loop
+                           'dice_answers','dice_sessions','muse_memories','nicknames','about_sections','couple_dates'] loop
     if to_regclass('public.' || t) is not null then
       execute format('select count(*) from public.%I', t) into n;
       if n <> 0 then raise exception 'RLS FAIL: S lit % ligne(s) dans %', n, t; end if;
@@ -192,6 +196,13 @@ begin
   if to_regclass('public.muse_memories') is not null then
     execute 'select count(*) from public.muse_memories' into n;
     if n <> 0 then raise exception 'RLS FAIL: B lit la mémoire Muse de A'; end if;
+  end if;
+  if to_regclass('public.couple_dates') is not null then
+    execute 'select count(*) from public.couple_dates' into n;
+    if n <> 1 then raise exception 'RLS FAIL: B ne voit pas « Nos dates »'; end if;
+    execute 'update public.couple_dates set title = ''Notre tout début'', created_by = ''00000000-0000-4000-a000-00000000000b''';
+    execute 'select count(*) from public.couple_dates where title = ''Notre tout début'' and created_by = ''00000000-0000-4000-a000-00000000000a''' into n;
+    if n <> 1 then raise exception 'RLS FAIL: correction d''une date commune (titre modifiable, auteur figé)'; end if;
   end if;
   if to_regclass('public.nicknames') is not null then
     execute 'select count(*) from public.nicknames' into n;

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { Bell, BookHeart, CheckCheck, ChevronDown, HelpCircle, LogOut, Settings, Sparkles } from "lucide-react";
+import { Bell, BookHeart, CheckCheck, ChevronDown, HelpCircle, LogOut, Settings, Sparkles, CalendarHeart } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useSession } from "@/components/session";
 import { PageHeader } from "@/components/PageHeader";
@@ -12,7 +12,7 @@ import { Avatar } from "@/components/profile/Avatar";
 import { ProfileCard } from "@/components/profile/ProfileCard";
 import { ErrorBlock, Row } from "@/components/profile/ui";
 import { useCreatorId, useProfiles } from "@/components/profile/hooks";
-import { firstName, type Nickname, type NotificationRow } from "@/components/profile/utils";
+import { firstName, fullName, type Nickname, type NotificationRow } from "@/components/profile/utils";
 import { dateTime } from "@/lib/format";
 
 const FAQ = [
@@ -157,7 +157,7 @@ export default function ProfilPage() {
   }
 
   const creator = creatorId ? byId(creatorId) : null;
-  const creatorName = creator ? firstName(creator.display_name) : "lui";
+  const creatorName = creator ? fullName(creator.display_name) : "lui";
 
   return (
     <div className="h-full overflow-y-auto pb-8">
@@ -183,6 +183,7 @@ export default function ProfilPage() {
 
         <section className="card divide-y divide-line overflow-hidden">
           <Row href="/surnoms" icon={<Sparkles className="h-4 w-4" />} label="Surnoms" hint="Proposer, accepter, se souvenir" />
+          <Row href="/dates" icon={<CalendarHeart className="h-4 w-4" />} label="Nos dates" hint="Début, anniversaires, jours à venir" />
           <Row
             href="/lui"
             icon={<BookHeart className="h-4 w-4" />}

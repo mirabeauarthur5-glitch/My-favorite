@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Bell, ChevronRight, Compass, Dices, Gift, KeyRound, Sparkles, Feather } from "lucide-react";
+import { Bell, CalendarHeart, ChevronRight, Compass, Dices, Gift, KeyRound, Sparkles, Feather } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useSession } from "@/components/session";
 import { MediaImage } from "@/components/media";
@@ -11,7 +11,10 @@ import { Item, Stagger } from "@/components/motion";
 import { hasOnboarded } from "@/components/onboarding/storage";
 import { DURATION, EASE, SPRING, fade, pressable, scaleIn, stagger } from "@/lib/motion";
 import type { Moment } from "@/lib/types";
+import { firstName } from "@/components/profile/utils";
+import { dateLabel, todayISO, upcoming, whenLabel, type CoupleDate, type Upcoming } from "@/lib/dates";
 import { FloatingDice, Shimmer } from "./FloatingDice";
+import { ChezToi } from "@/components/ChezToi";
 
 const MotionLink = motion.create(Link);
 
@@ -33,10 +36,11 @@ export default function AccueilPage() {
   const supabase = supabaseBrowser();
   const router = useRouter();
   const reduce = useReducedMotion();
-  const { me, partner, userId } = useSession();
+  const { me, partner, userId, email } = useSession();
   const [daily, setDaily] = useState<DailyChallenge | undefined>(undefined);
   const [moments, setMoments] = useState<Moment[] | null>(null);
   const [unread, setUnread] = useState(0);
+  const [nextDate, setNextDate] = useState<Upcoming | null | undefined>(undefined);
 
   useEffect(() => {
     supabase.rpc("daily_challenge").then(({ data }) => {
@@ -55,6 +59,21 @@ export default function AccueilPage() {
       .eq("user_id", userId)
       .is("read_at", null)
       .then(({ count }) => setUnread(count ?? 0));
+    supabase
+      .from("couple_dates")
+      .select("*")
+      .limit(200)
+      .then(({ data, error }) => {
+        if (error) return setNextDate(null);
+        const people = [me, partner].filter((p): p is NonNullable<typeof p> => !!p);
+        const list = upcoming(
+          (data ?? []) as CoupleDate[],
+          people.map((p) => ({ id: p.id, name: firstName(p.display_name, "ton favori"), birthday: p.birthday, self: p.id === userId })),
+          todayISO()
+        );
+        setNextDate(list[0] ?? null);
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- profils stables pendant la session
   }, [supabase, userId]);
 
   // Premier lancement sur cet appareil : accueil guidé.
@@ -62,7 +81,9 @@ export default function AccueilPage() {
     if (!hasOnboarded()) router.replace("/bienvenue");
   }, [router]);
 
-  const first = (me.display_name || "").split(" ")[0];
+  // Nom encore tiré de l'adresse e-mail (jamais choisi) : on salue sans nom plutôt qu'avec « prenom.nom42 ».
+  const chosen = (me.display_name || "").trim().toLowerCase() !== (email.split("@")[0] ?? "").toLowerCase();
+  const first = chosen ? (me.display_name || "").split(" ")[0] : "";
   const title = `${greeting()}${first ? `, ${first}` : ""}.`;
   const words = title.split(" ");
 
@@ -108,6 +129,7 @@ export default function AccueilPage() {
       </header>
 
       <Stagger step={0.07} delay={0.15} className="mt-6 space-y-4 px-5">
+        <ChezToi />
         {!me.password_set && (
           <Item>
             <Link href="/mot-de-passe" className="card flex items-center gap-4 border-gold-soft p-4">
@@ -132,6 +154,28 @@ export default function AccueilPage() {
             </div>
             <FloatingDice />
           </MotionLink>
+        </Item>
+
+        <Item>
+          <Link href="/dates" className="card flex min-h-[64px] items-center gap-4 p-4" aria-label={nextDate ? `Prochaine date : ${nextDate.title}, ${whenLabel(nextDate.daysLeft)}` : "Nos dates"}>
+            <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${nextDate && nextDate.daysLeft <= 7 ? "bg-forest text-on-forest" : "bg-surface-2 text-forest"}`}>
+              <CalendarHeart className="h-5 w-5" aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="eyebrow block">Nos dates</span>
+              {nextDate === undefined ? (
+                <span className="skeleton mt-1 block h-5 w-3/4" />
+              ) : nextDate ? (
+                <>
+                  <span className="mt-0.5 block truncate font-medium text-ink">{nextDate.title}</span>
+                  <span className="block text-sm text-mute">{whenLabel(nextDate.daysLeft)} · {dateLabel(nextDate.date, false)}</span>
+                </>
+              ) : (
+                <span className="mt-0.5 block text-sm text-mute">Notez vos jours importants : début, anniversaires, retrouvailles.</span>
+              )}
+            </span>
+            <ChevronRight className="h-5 w-5 shrink-0 text-mute" aria-hidden />
+          </Link>
         </Item>
 
         <Item className="card p-5" role="region" aria-labelledby="defi-jour">
