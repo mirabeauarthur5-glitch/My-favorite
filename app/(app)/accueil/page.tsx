@@ -14,6 +14,7 @@ import type { Moment } from "@/lib/types";
 import { firstName } from "@/components/profile/utils";
 import { dateLabel, todayISO, upcoming, whenLabel, type CoupleDate, type Upcoming } from "@/lib/dates";
 import { FloatingDice, Shimmer } from "./FloatingDice";
+import { ChezToi } from "@/components/ChezToi";
 
 const MotionLink = motion.create(Link);
 
@@ -35,7 +36,7 @@ export default function AccueilPage() {
   const supabase = supabaseBrowser();
   const router = useRouter();
   const reduce = useReducedMotion();
-  const { me, partner, userId } = useSession();
+  const { me, partner, userId, email } = useSession();
   const [daily, setDaily] = useState<DailyChallenge | undefined>(undefined);
   const [moments, setMoments] = useState<Moment[] | null>(null);
   const [unread, setUnread] = useState(0);
@@ -80,7 +81,9 @@ export default function AccueilPage() {
     if (!hasOnboarded()) router.replace("/bienvenue");
   }, [router]);
 
-  const first = (me.display_name || "").split(" ")[0];
+  // Nom encore tiré de l'adresse e-mail (jamais choisi) : on salue sans nom plutôt qu'avec « prenom.nom42 ».
+  const chosen = (me.display_name || "").trim().toLowerCase() !== (email.split("@")[0] ?? "").toLowerCase();
+  const first = chosen ? (me.display_name || "").split(" ")[0] : "";
   const title = `${greeting()}${first ? `, ${first}` : ""}.`;
   const words = title.split(" ");
 
@@ -126,6 +129,7 @@ export default function AccueilPage() {
       </header>
 
       <Stagger step={0.07} delay={0.15} className="mt-6 space-y-4 px-5">
+        <ChezToi />
         {!me.password_set && (
           <Item>
             <Link href="/mot-de-passe" className="card flex items-center gap-4 border-gold-soft p-4">

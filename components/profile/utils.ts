@@ -53,6 +53,12 @@ export function initials(name: string | null | undefined): string {
   return letters.toLocaleUpperCase("fr-FR");
 }
 
+/** Nom tel que la personne l'a écrit (espaces normalisés), sinon le repli. */
+export function fullName(name: string | null | undefined, fallback = "lui"): string {
+  const f = (name ?? "").replace(/\s+/g, " ").trim();
+  return f || fallback;
+}
+
 export function firstName(name: string | null | undefined, fallback = "lui"): string {
   const f = (name ?? "").trim().split(/\s+/)[0];
   return f || fallback;

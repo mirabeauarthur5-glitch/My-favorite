@@ -80,7 +80,7 @@ export default function EditProfilePage() {
     const { error: e2 } = await supabaseBrowser().from("profiles").update(patch).eq("id", userId);
     setBusy(false);
     if (e2) return setMsg("Enregistrement impossible. Réessaie.");
-    setMe({ ...sessionMe, display_name: patch.display_name, avatar_path: patch.avatar_path });
+    setMe({ ...sessionMe, display_name: patch.display_name, avatar_path: patch.avatar_path, birthday: patch.birthday });
     router.push("/profil");
     router.refresh();
   }

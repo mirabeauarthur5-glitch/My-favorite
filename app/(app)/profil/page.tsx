@@ -12,7 +12,7 @@ import { Avatar } from "@/components/profile/Avatar";
 import { ProfileCard } from "@/components/profile/ProfileCard";
 import { ErrorBlock, Row } from "@/components/profile/ui";
 import { useCreatorId, useProfiles } from "@/components/profile/hooks";
-import { firstName, type Nickname, type NotificationRow } from "@/components/profile/utils";
+import { firstName, fullName, type Nickname, type NotificationRow } from "@/components/profile/utils";
 import { dateTime } from "@/lib/format";
 
 const FAQ = [
@@ -157,7 +157,7 @@ export default function ProfilPage() {
   }
 
   const creator = creatorId ? byId(creatorId) : null;
-  const creatorName = creator ? firstName(creator.display_name) : "lui";
+  const creatorName = creator ? fullName(creator.display_name) : "lui";
 
   return (
     <div className="h-full overflow-y-auto pb-8">

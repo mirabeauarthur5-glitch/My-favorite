@@ -9,7 +9,7 @@ import { useSession } from "@/components/session";
 import { EmptyState } from "@/components/Mascot";
 import { BackLink, ErrorBlock } from "@/components/profile/ui";
 import { useCreatorId, useProfiles } from "@/components/profile/hooks";
-import { firstName, type AboutItem, type AboutSectionKey } from "@/components/profile/utils";
+import { type AboutItem, type AboutSectionKey, fullName } from "@/components/profile/utils";
 
 const SECTIONS: { key: AboutSectionKey; title: string; hint: string; single?: boolean; titleOnly?: boolean; placeholder: string }[] = [
   { key: "portrait", title: "Portrait", hint: "Qui il est, en quelques lignes.", single: true, placeholder: "Je suis quelqu'un qui…" },
@@ -76,7 +76,7 @@ export default function LuiPage() {
 
   const isCreator = !!creatorId && creatorId === userId;
   const creator = creatorId ? byId(creatorId) : null;
-  const name = firstName(creator?.display_name, "lui");
+  const name = fullName(creator?.display_name, "lui");
 
   const load = useCallback(async () => {
     if (!creatorId) return;
