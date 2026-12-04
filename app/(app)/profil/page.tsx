@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { Bell, BookHeart, CheckCheck, ChevronDown, HelpCircle, LogOut, Settings, Sparkles } from "lucide-react";
+import { Bell, BookHeart, CheckCheck, ChevronDown, HelpCircle, LogOut, Settings, Sparkles, CalendarHeart } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useSession } from "@/components/session";
 import { PageHeader } from "@/components/PageHeader";
@@ -183,6 +183,7 @@ export default function ProfilPage() {
 
         <section className="card divide-y divide-line overflow-hidden">
           <Row href="/surnoms" icon={<Sparkles className="h-4 w-4" />} label="Surnoms" hint="Proposer, accepter, se souvenir" />
+          <Row href="/dates" icon={<CalendarHeart className="h-4 w-4" />} label="Nos dates" hint="Début, anniversaires, jours à venir" />
           <Row
             href="/lui"
             icon={<BookHeart className="h-4 w-4" />}
