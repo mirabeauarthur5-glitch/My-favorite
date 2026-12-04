@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { BODY_LIMIT, readJsonBody } from "@/lib/http";
 import { supabaseServer } from "@/lib/supabase/server";
 import { generate } from "@/lib/ai/gemini";
 import { museChatInput, museChatOutput } from "@/lib/muse/schemas";
@@ -20,13 +21,9 @@ export async function POST(req: Request) {
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return NextResponse.json({ error: "unauthorized" }, { status: 401, headers: noStore });
 
-  let raw: unknown;
-  try {
-    raw = await req.json();
-  } catch {
-    return NextResponse.json({ error: "invalid_input" }, { status: 400, headers: noStore });
-  }
-  const parsed = museChatInput.safeParse(raw);
+  const body = await readJsonBody(req, BODY_LIMIT.muse);
+  if (!body.ok) return NextResponse.json({ error: body.status === 413 ? "too_large" : "invalid_input" }, { status: body.status, headers: noStore });
+  const parsed = museChatInput.safeParse(body.data);
   if (!parsed.success) return NextResponse.json({ error: "invalid_input" }, { status: 400, headers: noStore });
 
   const rl = rateLimit(`muse:${auth.user.id}`, MUSE_LIMIT.limit, MUSE_LIMIT.windowMs);

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { BODY_LIMIT, readJsonBody } from "@/lib/http";
 import { supabaseServer } from "@/lib/supabase/server";
 import { questionRequestSchema } from "@/lib/dice/schema";
 import { pickQuestion, type LibraryQuestion } from "@/lib/dice/pick";
@@ -17,13 +18,9 @@ export async function POST(req: Request) {
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
-  let json: unknown;
-  try {
-    json = await req.json();
-  } catch {
-    return NextResponse.json({ error: "bad_request" }, { status: 400 });
-  }
-  const input = questionRequestSchema.safeParse(json);
+  const body = await readJsonBody(req, BODY_LIMIT.small);
+  if (!body.ok) return NextResponse.json({ error: body.status === 413 ? "too_large" : "bad_request" }, { status: body.status });
+  const input = questionRequestSchema.safeParse(body.data);
   if (!input.success) return NextResponse.json({ error: "bad_request" }, { status: 400 });
 
   const { data: session } = await supabase.from("dice_sessions").select("*").eq("id", input.data.session_id).maybeSingle();

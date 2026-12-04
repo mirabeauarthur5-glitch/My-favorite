@@ -22,7 +22,7 @@
     "react-dom": "^19.1.10",
     "server-only": "^0.0.1",
     "web-push": "^3.6.7",
-    "zod": "^3.25.76"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.1.13",
@@ -36,6 +36,8 @@
   },
   "overrides": {
     "motion-dom": "12.23.21",
-    "motion-utils": "12.23.6"
+    "motion-utils": "12.23.6",
+    "postcss": "^8.5.34",
+    "sharp": "^0.35.6"
   }
 }
