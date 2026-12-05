@@ -55,6 +55,7 @@ Navigation : 5 onglets (Accueil, Chat, DICE, Moments, Profil) + barre latérale 
 - Toujours respecter `useReducedMotion()` (fondus seulement), n'animer que transform/opacity, ≤ 12 éléments en cascade.
 - Première ouverture : `/bienvenue` (clé `localStorage["mf-onboarded"]`), « Revoir la présentation » dans Réglages.
 - **3D (2026-12-05)** : ouverture à portes `components/onboarding/LaunchSplash.tsx` (une fois par session, app installée **et** navigateur), jetons `PERSPECTIVE`, `page3DVariants`, `rise3D`, `flipIn`, `cardFlip` dans `lib/motion.ts`, `Tilt3D` (carte inclinable + reflet), `<Item depth>`. Un élément qui garde une perspective ne doit pas contenir d'élément `position: fixed` (la transition d'écran retire la sienne en fin d'animation).
+- **Porte avec la clé (2026-12-05)** : après chaque connexion (mot de passe, code ou lien e-mail), la connexion envoie vers `/accueil?porte=1` ; `components/onboarding/DoorGate.tsx` (dans `app/(app)/layout.tsx`, avant `LaunchSplash`) retire le paramètre et montre `DoorWelcome` : clé dorée à anneau en cœur, la porte s'ouvre, puis « Bienvenue à toi, ma belle inconnue ☺️♥️ » pour la personne invitée (demande du propriétaire), « Bon retour chez toi. » pour le créateur. Textes dans `lib/door.ts`. Toucher = passer, Entrée/Échap aussi. Remplace `LaunchSplash` pour cette session.
 - À vérifier sur vrais téléphones : dés 3D et enveloppe (CSS preserve-3d, Safari iOS), zooms photo partagés, fluidité du chat et de Moments sur Android milieu de gamme.
 
 ## Connexion

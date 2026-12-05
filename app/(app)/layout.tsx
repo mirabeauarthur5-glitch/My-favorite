@@ -4,6 +4,7 @@ import { SessionProvider } from "@/components/session";
 import { BottomNav, SideNav } from "@/components/BottomNav";
 import { LaunchSplash } from "@/components/onboarding/LaunchSplash";
 import { CallProvider } from "@/components/call/CallProvider";
+import { DoorGate } from "@/components/onboarding/DoorGate";
 import type { Profile } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -37,6 +38,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
       </div>
       </CallProvider>
+      <DoorGate />
       <LaunchSplash />
     </SessionProvider>
   );
