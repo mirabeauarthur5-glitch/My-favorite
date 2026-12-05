@@ -19,7 +19,7 @@ const CHROMELESS = ["/bienvenue"];
 */
 export const NAV_ITEMS = [
   { href: "/accueil", label: "Accueil", icon: Home, match: ["/accueil", "/challenges", "/surprises", "/decouvrir", "/muse", "/dates"], types: ["challenge", "challenge_done", "surprise"] },
-  { href: "/chat", label: "Chat", icon: MessageCircle, match: ["/chat"], types: ["message"] },
+  { href: "/chat", label: "Chat", icon: MessageCircle, match: ["/chat"], types: ["message", "call"] },
   { href: "/dice", label: "DICE", icon: Dices, match: ["/dice"], types: ["dice"] },
   { href: "/moments", label: "Moments", icon: Images, match: ["/moments"], types: ["moment"] },
   { href: "/profil", label: "Profil", icon: User, match: ["/profil", "/settings", "/lui", "/surnoms", "/mot-de-passe"], types: ["nickname", "encourage"] },
@@ -28,6 +28,7 @@ export const NAV_ITEMS = [
 /** Type de notification → route dont la visite les marque comme lues. */
 const READ_ON_VISIT: Record<string, string> = {
   message: "/chat",
+  call: "/chat",
   challenge: "/challenges",
   challenge_done: "/challenges",
   surprise: "/surprises",

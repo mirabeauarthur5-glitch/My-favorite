@@ -46,7 +46,8 @@ Navigation : 5 onglets (Accueil, Chat, DICE, Moments, Profil) + barre latérale 
 - Aucun prénom en dur : tout vient des profils. Le créateur = `authorized_members.role = 'creator'` (écrit « Parlons de {prénom} »).
 - MUSE : chiffrée côté navigateur (AES-GCM, clé enveloppée par phrase secrète PBKDF2 ≥ 310 000 it.), mémoire désactivée par défaut, souvenir créé seulement sur « Retenir ceci ». Phrase oubliée = historique perdu.
 - Analyse d'un message : seulement ses propres messages, avec consentement.
-- Reportés : appel téléphonique, 2FA, code PIN, surprise « Playlist ». Retiré : « Qui peut vous trouver ? ».
+- **Appels audio et vidéo (2026-12-05)** : boutons dans l'en-tête du Chat. WebRTC pair à pair (`components/call/CallProvider.tsx` + `CallScreen.tsx`, sonneries WebAudio `tones.ts`), signalisation sur le canal Realtime privé `mf:call` (policies `mf_call_*`), une notification `call` (« X t'appelle ») via `ring_partner()` pour réveiller l'autre (push). Pendant l'appel : micro, caméra (remplacement de piste, sans renégociation), retourner la caméra, raccrocher. Migration `20261205000200_appels.sql`. ICE : `/api/call/ice` (STUN publics + TURN si `CLOUDFLARE_TURN_KEY_ID`/`CLOUDFLARE_TURN_API_TOKEN` ou `TURN_URLS`/`TURN_USERNAME`/`TURN_CREDENTIAL` sont définis). **Sans TURN, beaucoup de réseaux mobiles empêchent la connexion.**
+- Reportés : 2FA, code PIN, surprise « Playlist ». Retiré : « Qui peut vous trouver ? ».
 
 ## Motion design
 - Kit commun : `lib/motion.ts` (DURATION, EASE, SPRING.{snappy,soft,gentle,pop}, variantes, `pressable`, `haptic()`), `components/motion` (`Stagger`/`Item`, `Confetti`, `LiveMascot`), transition d'écran dans `app/(app)/template.tsx`. Ne pas dupliquer.

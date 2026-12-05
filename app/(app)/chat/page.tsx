@@ -4,10 +4,11 @@ import dynamic from "next/dynamic";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "framer-motion";
 import {
   Paperclip, Send, MapPin, X, Reply, Pencil, Trash2, Copy, Search, Loader2, Sparkles, Bookmark, ChevronDown,
-  Plus, Dices, Gift, Feather,
+  Plus, Dices, Gift, Feather, Phone, Video,
 } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useSession } from "@/components/session";
+import { useCall } from "@/components/call/CallProvider";
 import { Lightbox } from "@/components/media";
 import { AudioRecorder } from "@/components/AudioRecorder";
 import { Monogram } from "@/components/Monogram";
@@ -37,6 +38,7 @@ function useStable<A extends unknown[], R>(fn: (...a: A) => R) {
 export default function ChatPage() {
   const supabase = supabaseBrowser();
   const { userId, me, partner, nameOf } = useSession();
+  const call = useCall();
   const reduce = !!useReducedMotion();
   const [messages, setMessages] = useState<Message[]>([]);
   const [reactions, setReactions] = useState<Reaction[]>([]);
@@ -427,6 +429,12 @@ export default function ChatPage() {
             </AnimatePresence>
           </p>
         </div>
+        {partner && call.supported && (
+          <>
+            <button type="button" onClick={() => { haptic(8); call.start(false); }} disabled={call.state.phase !== "idle"} className="flex h-11 w-11 items-center justify-center rounded-full text-mute hover:text-forest disabled:opacity-40" aria-label={`Appel vocal avec ${partner.display_name || "ton favori"}`}><Phone className="h-5 w-5" /></button>
+            <button type="button" onClick={() => { haptic(8); call.start(true); }} disabled={call.state.phase !== "idle"} className="flex h-11 w-11 items-center justify-center rounded-full text-mute hover:text-forest disabled:opacity-40" aria-label={`Appel vidéo avec ${partner.display_name || "ton favori"}`}><Video className="h-5 w-5" /></button>
+          </>
+        )}
         <button type="button" onClick={() => setSearchOpen(true)} className="flex h-11 w-11 items-center justify-center rounded-full text-mute hover:text-ink" aria-label="Rechercher dans les messages"><Search className="h-5 w-5" /></button>
       </header>
 

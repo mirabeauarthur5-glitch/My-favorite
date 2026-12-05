@@ -3,6 +3,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { SessionProvider } from "@/components/session";
 import { BottomNav, SideNav } from "@/components/BottomNav";
 import { LaunchSplash } from "@/components/onboarding/LaunchSplash";
+import { CallProvider } from "@/components/call/CallProvider";
 import type { Profile } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +28,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <SessionProvider userId={auth.user.id} email={auth.user.email ?? ""} me={me} partner={partner}>
+      <CallProvider>
       <div className="mx-auto flex h-dvh max-w-6xl">
         <SideNav />
         <div className="mx-auto flex min-w-0 max-w-2xl flex-1 flex-col">
@@ -34,6 +36,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <BottomNav />
         </div>
       </div>
+      </CallProvider>
       <LaunchSplash />
     </SessionProvider>
   );
