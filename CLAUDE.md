@@ -14,7 +14,7 @@ Plan d'origine : doc « MY FAVORITE — Phase 0 : audit et plan » (artifact cla
 - **Nos dates** (`/dates`, carte sur l'Accueil, ligne dans Profil) : table `couple_dates` (kind `together`|`yearly`|`once`, une seule `together`, 200 max, auteur figé), migration `20261204000100_nos_dates.sql` **appliquée**. Logique dans `lib/dates.ts` (fuseau Brazzaville, 29 février). Les anniversaires viennent de `profiles.birthday`. Inspiré du compteur « D-day » des apps de couple ; c'est un repère, pas un score.
 - Profil créateur renommé **« Mirabeau Arthur »** (demande du propriétaire). « Parlons de … » affiche le **nom complet** (`fullName`), pas le prénom seul.
 - Accueil de la personne invitée : fin de `/bienvenue` = « Bienvenue chez toi. {hôte} a préparé cet espace pour toi » ; carte `components/ChezToi.tsx` sur l'Accueil (prénom, photo, anniversaire, ambiance ; coches, aucun compteur ; fermable, clé `mf-chez-toi-ferme`), jamais montrée au créateur. Un nom encore égal au début de l'e-mail n'est pas affiché dans la salutation.
-- Next.js 15.5.29 = dernier correctif de la branche 15. La branche 15 approche de sa fin de support : prévoir une migration vers Next 16 (chantier séparé, à tester).
+- Bibliothèques mises à jour le 2026-12-05 (supabase-js 2.120, @supabase/ssr 0.12, React 19.3, Tailwind 4.3). `framer-motion` reste en 12.23.x : `motion-dom`/`motion-utils` sont figés dans `overrides`, à monter ensemble. Next.js 15.5.29 = dernier correctif de la branche 15. La branche 15 approche de sa fin de support : prévoir une migration vers Next 16 (chantier séparé, à tester).
 
 ## Infra
 | Service | Référence |
@@ -25,6 +25,7 @@ Plan d'origine : doc « MY FAVORITE — Phase 0 : audit et plan » (artifact cla
 | E-mails | **Envoi intégré de Supabase** (2 e-mails/heure, gratuit) depuis le 2026-12-01. Brevo abandonné : un expéditeur @gmail.com est rejeté/spam par Gmail (règle DMARC). Réglages Brevo conservés pour mémoire : hôte `smtp-relay.brevo.com:587`, identifiant `b397af001@smtp-brevo.com` |
 
 Sauvegardes : branches `sauvegarde/v1-2026-12-04` et `sauvegarde/v2-2026-12-05` (retour arrière). Supabase est en offre gratuite : **aucune sauvegarde automatique des données** et pause après une semaine sans activité.
+Copie des données : `public.export_backup(secret)` (migration `20261205000400_export_donnees.sql`, secret Vault `backup_export_secret`) renvoie toutes les tables en JSON, sauf `push_subscriptions` et les photos du Storage. Une tâche planifiée Claude l'enregistre le 1er de chaque mois dans les fichiers du projet (`my-favorite/sauvegardes/`).
 
 Variables Vercel présentes : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `PUSH_DISPATCH_SECRET`, `BREVO_SMTP_KEY` (non utilisée par le code : les e-mails passent par Supabase).
 Gemini : `GEMINI_API_KEY_PRIMARY` (projet Google 1014130497887) + `GEMINI_API_KEY_SECONDARY` (projet 382607427257, repli sur 429/5xx/délai) + `GEMINI_MODEL` présents ; `_TERTIARY` facultatif. `SUPABASE_SERVICE_ROLE_KEY` n'est pas configurée.
