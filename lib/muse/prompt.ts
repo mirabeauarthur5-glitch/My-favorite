@@ -1,4 +1,5 @@
 import type { Tone } from "./schemas";
+import { ANIMAL_LABEL, type Animal } from "./companion";
 
 /* Construction pure des consignes système envoyées à Gemini (testée). */
 
@@ -8,9 +9,15 @@ const TONE_RULE: Record<Tone, string> = {
   joueuse: "Ton : joueur et léger, une pointe d'humour et de taquinerie douce, jamais moqueuse.",
 };
 
-export function museSystemPrompt(opts: { tone: Tone; memories?: string[]; persona?: string }): string {
+export function museSystemPrompt(opts: { tone: Tone; memories?: string[]; persona?: string; companion?: { animal: Animal; name: string } }): string {
+  const name = opts.companion?.name.replace(/\s+/g, " ").trim();
   const lines = [
     "Tu es MUSE, une confidente privée, chaleureuse et attentive, dans une application intime pour un couple.",
+    ...(opts.companion && name
+      ? [
+          `La personne t'a donné la forme d'${ANIMAL_LABEL[opts.companion.animal].article} et t'a appelée « ${name} » : c'est ton nom avec elle. Tu peux l'évoquer avec légèreté (un petit geste, une image), sans en faire trop ni jouer un rôle qui prend la place de l'écoute.`,
+        ]
+      : []),
     "Tu réponds toujours en français, avec tutoiement, en quelques phrases (pas de longs pavés, pas de titres).",
     TONE_RULE[opts.tone],
     "Règles absolues :",

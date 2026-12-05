@@ -46,6 +46,7 @@ Navigation : 5 onglets (Accueil, Chat, DICE, Moments, Profil) + barre latérale 
 - Aucun prénom en dur : tout vient des profils. Le créateur = `authorized_members.role = 'creator'` (écrit « Parlons de {prénom} »).
 - MUSE : chiffrée côté navigateur (AES-GCM, clé enveloppée par phrase secrète PBKDF2 ≥ 310 000 it.), mémoire désactivée par défaut, souvenir créé seulement sur « Retenir ceci ». Phrase oubliée = historique perdu.
 - Analyse d'un message : seulement ses propres messages, avec consentement.
+- **Compagnon MUSE (2026-12-05)** : chacun choisit un petit animal 3D (ourson, chaton, lapin, renard, pingouin), sa couleur (palette de l'app) et son nom ; page `/muse/compagnon`, lien depuis MUSE et ses Réglages. Enregistré **chiffré** dans `muse_prefs.companion_ct/nonce` (migration `20261205000100_muse_compagnon.sql` appliquée). Le nom et l'animal sont envoyés à `/api/muse/chat` et MUSE parle sous ce nom. Rendu three.js (`components/muse/Companion3D.tsx`, chargé à la demande, arrêté hors écran ; image fixe si mouvement réduit, ourson SVG sans WebGL).
 - Reportés : appel téléphonique, 2FA, code PIN, surprise « Playlist ». Retiré : « Qui peut vous trouver ? ».
 
 ## Motion design

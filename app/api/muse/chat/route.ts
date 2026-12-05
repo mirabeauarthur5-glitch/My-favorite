@@ -31,10 +31,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "rate_limited", retryAfter: rl.retryAfter }, { status: 429, headers: { ...noStore, "Retry-After": String(rl.retryAfter) } });
   }
 
-  const { messages, memories, persona, tone } = parsed.data;
+  const { messages, memories, persona, tone, companion } = parsed.data;
   const result = await generate({
     feature: "muse",
-    system: museSystemPrompt({ tone, memories, persona }),
+    system: museSystemPrompt({ tone, memories, persona, companion }),
     messages: toGeminiTurns(messages),
     temperature: tone === "joueuse" ? 0.95 : 0.8,
     maxOutputTokens: 700,
