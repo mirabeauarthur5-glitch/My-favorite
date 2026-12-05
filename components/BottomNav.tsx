@@ -98,12 +98,13 @@ export function BottomNav() {
                     className={cn("relative flex min-h-[44px] flex-col items-center gap-1 py-1.5 text-xs transition-colors", active ? "text-forest" : "text-mute hover:text-ink")}
                   >
                     <span className="relative">
-                      {/* petit rebond de l'icône touchée */}
+                      {/* petit rebond de l'icône touchée, qui fait un tour sur elle-même en 3D */}
                       <motion.span
                         key={tapped?.href === href ? tapped.n : 0}
                         className="block"
-                        animate={!reduce && tapped?.href === href ? { y: [0, -4, 0], scale: [1, 1.12, 1] } : undefined}
-                        transition={{ duration: 0.35, ease: "easeOut" }}
+                        style={{ transformPerspective: 300 }}
+                        animate={!reduce && tapped?.href === href ? { y: [0, -4, 0], scale: [1, 1.12, 1], rotateY: [0, 360] } : undefined}
+                        transition={{ duration: 0.5, ease: "easeOut" }}
                       >
                         <Icon className="h-5 w-5" strokeWidth={active ? 2.2 : 1.7} />
                       </motion.span>

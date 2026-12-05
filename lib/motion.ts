@@ -33,6 +33,40 @@ export const pageVariants: Variants = {
   exit: { opacity: 0, y: -8, transition: { duration: DURATION.fast, ease: EASE } },
 };
 
+/*
+  ── Profondeur (3D) ──────────────────────────────────────────────────────
+  Rotations douces en perspective. Règle : un élément qui garde une perspective
+  après l'animation ne doit pas contenir d'élément `position: fixed` (feuilles,
+  menus) — la perspective lui servirait de cadre. Les transitions d'écran posent
+  donc leur perspective sur un parent, retirée dès l'animation finie.
+*/
+export const PERSPECTIVE = { near: 600, mid: 900, far: 1200 } as const;
+
+/** Entrée d'écran en profondeur : l'écran bascule doucement vers toi. */
+export const page3DVariants: Variants = {
+  initial: { opacity: 0, rotateX: 9, y: 28, z: -90 },
+  enter: { opacity: 1, rotateX: 0, y: 0, z: 0, transition: { duration: 0.55, ease: EASE } },
+};
+
+/** Carte qui se relève comme une page qu'on redresse (cascade de l'Accueil). */
+export const rise3D: Variants = {
+  hidden: { opacity: 0, y: 26, rotateX: -22, transformPerspective: PERSPECTIVE.mid },
+  show: { opacity: 1, y: 0, rotateX: 0, transformPerspective: PERSPECTIVE.mid, transition: SPRING.gentle },
+};
+
+/** Vignette qui se retourne comme une carte à jouer. */
+export const flipIn: Variants = {
+  hidden: { opacity: 0, rotateY: -80, scale: 0.94, transformPerspective: PERSPECTIVE.near },
+  show: { opacity: 1, rotateY: 0, scale: 1, transformPerspective: PERSPECTIVE.near, transition: SPRING.soft },
+};
+
+/** Changement de face d'une carte (formulaire de connexion, étapes). */
+export const cardFlip: Variants = {
+  hidden: { opacity: 0, rotateY: 75, transformPerspective: PERSPECTIVE.far },
+  show: { opacity: 1, rotateY: 0, transformPerspective: PERSPECTIVE.far, transition: { duration: 0.32, ease: EASE } },
+  exit: { opacity: 0, rotateY: -75, transformPerspective: PERSPECTIVE.far, transition: { duration: 0.2, ease: EASE_IN_OUT } },
+};
+
 /** Liste qui apparaît en cascade : parent `stagger`, enfants `rise`. */
 export const stagger = (step = 0.06, delay = 0.04): Variants => ({
   hidden: {},
