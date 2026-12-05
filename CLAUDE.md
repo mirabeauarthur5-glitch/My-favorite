@@ -52,7 +52,8 @@ Navigation : 5 onglets (Accueil, Chat, DICE, Moments, Profil) + barre latérale 
 - Kit commun : `lib/motion.ts` (DURATION, EASE, SPRING.{snappy,soft,gentle,pop}, variantes, `pressable`, `haptic()`), `components/motion` (`Stagger`/`Item`, `Confetti`, `LiveMascot`), transition d'écran dans `app/(app)/template.tsx`. Ne pas dupliquer.
 - Confettis réservés à 3 moments : lancer de dés (1re question), défi relevé, surprise révélée.
 - Toujours respecter `useReducedMotion()` (fondus seulement), n'animer que transform/opacity, ≤ 12 éléments en cascade.
-- Première ouverture : `/bienvenue` (clé `localStorage["mf-onboarded"]`), écran de lancement en PWA installée (`components/onboarding`), « Revoir la présentation » dans Réglages.
+- Première ouverture : `/bienvenue` (clé `localStorage["mf-onboarded"]`), « Revoir la présentation » dans Réglages.
+- **3D (2026-12-05)** : ouverture à portes `components/onboarding/LaunchSplash.tsx` (une fois par session, app installée **et** navigateur), jetons `PERSPECTIVE`, `page3DVariants`, `rise3D`, `flipIn`, `cardFlip` dans `lib/motion.ts`, `Tilt3D` (carte inclinable + reflet), `<Item depth>`. Un élément qui garde une perspective ne doit pas contenir d'élément `position: fixed` (la transition d'écran retire la sienne en fin d'animation).
 - À vérifier sur vrais téléphones : dés 3D et enveloppe (CSS preserve-3d, Safari iOS), zooms photo partagés, fluidité du chat et de Moments sur Android milieu de gamme.
 
 ## Connexion
