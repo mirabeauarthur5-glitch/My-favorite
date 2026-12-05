@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { decryptText, encryptText, type KeyRecord } from "./crypto";
+import { parseCompanion, type Companion } from "./companion";
 import { MAX_MEMORY_TEXT, TONES, type AnalysisResult, type Tone, analysisResult } from "./schemas";
 
 /*
@@ -11,9 +12,9 @@ import { MAX_MEMORY_TEXT, TONES, type AnalysisResult, type Tone, analysisResult 
 export type MuseConversation = { id: string; title: string; updated_at: string; unreadable?: boolean };
 export type MuseMessage = { id: string; role: "user" | "muse"; text: string; created_at: string; unreadable?: boolean };
 export type MuseMemory = { id: string; text: string; created_at: string; unreadable?: boolean };
-export type MusePrefs = { memory_enabled: boolean; tone: Tone; persona: string };
+export type MusePrefs = { memory_enabled: boolean; tone: Tone; persona: string; companion: Companion | null };
 
-export const DEFAULT_PREFS: MusePrefs = { memory_enabled: false, tone: "douce", persona: "" };
+export const DEFAULT_PREFS: MusePrefs = { memory_enabled: false, tone: "douce", persona: "", companion: null };
 const UNREADABLE = "Contenu illisible avec cette clé.";
 
 async function open(key: CryptoKey, ct: string, nonce: string): Promise<{ text: string; unreadable?: boolean }> {
@@ -106,8 +107,8 @@ export async function deleteMemories(sb: SupabaseClient, ids: string[]) {
 /* ---------- préférences ---------- */
 
 export async function loadPrefs(sb: SupabaseClient, key: CryptoKey, userId: string): Promise<MusePrefs> {
-  const row = must(await sb.from("muse_prefs").select("memory_enabled, tone, persona_ct, persona_nonce").eq("user_id", userId).maybeSingle()) as {
-    memory_enabled: boolean; tone: string; persona_ct: string | null; persona_nonce: string | null;
+  const row = must(await sb.from("muse_prefs").select("memory_enabled, tone, persona_ct, persona_nonce, companion_ct, companion_nonce").eq("user_id", userId).maybeSingle()) as {
+    memory_enabled: boolean; tone: string; persona_ct: string | null; persona_nonce: string | null; companion_ct: string | null; companion_nonce: string | null;
   } | null;
   if (!row) return { ...DEFAULT_PREFS };
   const tone = (TONES as readonly string[]).includes(row.tone) ? (row.tone as Tone) : "douce";
@@ -116,18 +117,26 @@ export async function loadPrefs(sb: SupabaseClient, key: CryptoKey, userId: stri
     const p = await open(key, row.persona_ct, row.persona_nonce);
     persona = p.unreadable ? "" : p.text;
   }
-  return { memory_enabled: !!row.memory_enabled, tone, persona };
+  let companion: Companion | null = null;
+  if (row.companion_ct && row.companion_nonce) {
+    const c = await open(key, row.companion_ct, row.companion_nonce);
+    companion = c.unreadable ? null : parseCompanion(c.text);
+  }
+  return { memory_enabled: !!row.memory_enabled, tone, persona, companion };
 }
 
 export async function savePrefs(sb: SupabaseClient, key: CryptoKey, userId: string, prefs: MusePrefs) {
   const persona = prefs.persona.trim();
   const sealed = persona ? await encryptText(key, persona) : null;
+  const pet = prefs.companion ? await encryptText(key, JSON.stringify(prefs.companion)) : null;
   must(await sb.from("muse_prefs").upsert({
     user_id: userId,
     memory_enabled: prefs.memory_enabled,
     tone: prefs.tone,
     persona_ct: sealed?.ct ?? null,
     persona_nonce: sealed?.nonce ?? null,
+    companion_ct: pet?.ct ?? null,
+    companion_nonce: pet?.nonce ?? null,
   }, { onConflict: "user_id" }));
 }
 

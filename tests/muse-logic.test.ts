@@ -52,6 +52,18 @@ describe("prompt", () => {
     expect(p).toContain("- aime le thé");
     expect(museSystemPrompt({ tone: "douce" })).not.toContain("retenir");
   });
+  it("companion name and animal reach the prompt", () => {
+    const p = museSystemPrompt({ tone: "douce", companion: { animal: "renard", name: "  Pistache  " } });
+    expect(p).toContain("un renard");
+    expect(p).toContain("« Pistache »");
+    expect(museSystemPrompt({ tone: "douce" })).not.toContain("forme d'");
+  });
+  it("chat input accepts a companion and rejects an unknown animal", () => {
+    const base = { messages: [{ role: "user", text: "coucou" }], tone: "douce" };
+    expect(museChatInput.safeParse({ ...base, companion: { animal: "lapin", name: "Noisette" } }).success).toBe(true);
+    expect(museChatInput.safeParse({ ...base, companion: { animal: "dragon", name: "X" } }).success).toBe(false);
+    expect(museChatInput.safeParse({ ...base, companion: { animal: "lapin", name: "x".repeat(25) } }).success).toBe(false);
+  });
   it("gemini turns start with user", () => {
     expect(toGeminiTurns([{ role: "muse", text: "a" }, { role: "user", text: "b" }])).toEqual([{ role: "user", text: "b" }]);
   });

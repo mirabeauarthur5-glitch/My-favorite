@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ANIMALS, MAX_NAME } from "./companion";
 
 /* Schémas partagés client/serveur pour MUSE et l'analyse. */
 
@@ -26,6 +27,7 @@ export const museChatInput = z
     memories: z.array(z.string().trim().min(1).max(MAX_MEMORY_TEXT)).max(MAX_MEMORIES).optional(),
     persona: z.string().trim().max(MAX_PERSONA).optional(),
     tone: z.enum(TONES).default("douce"),
+    companion: z.object({ animal: z.enum(ANIMALS), name: z.string().trim().min(1).max(MAX_NAME) }).strict().optional(),
   })
   .strict()
   .refine((v) => v.messages[v.messages.length - 1].role === "user", { message: "last_must_be_user" });

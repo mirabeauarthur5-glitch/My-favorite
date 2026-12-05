@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
-import { Brain, ChevronRight, Lock, MessageCirclePlus, Settings2 } from "lucide-react";
+import { Brain, ChevronRight, Lock, MessageCirclePlus, PawPrint, Settings2 } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useSession } from "@/components/session";
 import { PageHeader } from "@/components/PageHeader";
@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/Mascot";
 import { LiveMascot } from "@/components/motion";
 import { DURATION, EASE, SPRING } from "@/lib/motion";
 import { useMuse } from "@/components/muse/MuseProvider";
+import { Companion3D } from "@/components/muse/Companion3D";
 import { listConversations, type MuseConversation } from "@/lib/muse/store";
 import { dayLabel } from "@/lib/format";
 
@@ -32,7 +33,8 @@ function greeting() {
 export default function MuseHome() {
   const sb = supabaseBrowser();
   const { me } = useSession();
-  const { key, lock } = useMuse();
+  const { key, lock, prefs } = useMuse();
+  const pet = prefs.companion;
   const [items, setItems] = useState<MuseConversation[] | null>(null);
   const [error, setError] = useState(false);
   const reduce = useReducedMotion();
@@ -65,15 +67,44 @@ export default function MuseHome() {
         }
       />
       <div className="space-y-6 px-5">
-        <motion.section initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="card-hero flex items-center gap-4 p-5">
-          <LiveMascot size={72} mood="happy" />
-          <div className="min-w-0 flex-1">
-            <p className="font-serif text-xl">De quoi as-tu envie de parler ?</p>
-            <Link href="/muse/c/nouvelle" className="btn mt-3 bg-surface text-ink">
-              <MessageCirclePlus size={18} /> Nouvelle conversation
+        {pet ? (
+          <motion.section initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="card relative overflow-hidden p-0">
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_30%,var(--surface)_0%,var(--surface-2)_75%)]" aria-hidden />
+            <div className="relative flex flex-col items-center px-5 pb-5">
+              <Companion3D animal={pet.animal} coat={pet.coat} name={pet.name} size={200} />
+              <p className="-mt-2 font-serif text-2xl text-ink">{pet.name} t&apos;écoute.</p>
+              <p className="mt-1 text-sm text-mute">De quoi as-tu envie de parler ?</p>
+              <div className="mt-4 flex w-full flex-wrap justify-center gap-2">
+                <Link href="/muse/c/nouvelle" className="btn btn-primary">
+                  <MessageCirclePlus size={18} /> Nouvelle conversation
+                </Link>
+                <Link href="/muse/compagnon" className="btn btn-ghost">
+                  <PawPrint size={18} /> Modifier
+                </Link>
+              </div>
+            </div>
+          </motion.section>
+        ) : (
+          <>
+            <motion.section initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="card-hero flex items-center gap-4 p-5">
+              <LiveMascot size={72} mood="happy" />
+              <div className="min-w-0 flex-1">
+                <p className="font-serif text-xl">De quoi as-tu envie de parler ?</p>
+                <Link href="/muse/c/nouvelle" className="btn mt-3 bg-surface text-ink">
+                  <MessageCirclePlus size={18} /> Nouvelle conversation
+                </Link>
+              </div>
+            </motion.section>
+            <Link href="/muse/compagnon" className="card flex items-center gap-3 overflow-hidden p-3 pr-4">
+              <Companion3D animal="renard" coat="terracotta" size={84} interactive={false} />
+              <span className="min-w-0 flex-1">
+                <span className="block font-serif text-lg text-ink">Choisis ton compagnon.</span>
+                <span className="block text-sm text-mute">Un petit animal en 3D, avec le nom que tu veux.</span>
+              </span>
+              <ChevronRight size={18} className="shrink-0 text-mute" />
             </Link>
-          </div>
-        </motion.section>
+          </>
+        )}
 
         <section aria-labelledby="muse-sugg">
           <h2 id="muse-sugg" className="eyebrow">Pour commencer</h2>

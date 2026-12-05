@@ -8,6 +8,8 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { useSession } from "@/components/session";
 import { EmptyState, Mascot } from "@/components/Mascot";
 import { useMuse } from "@/components/muse/MuseProvider";
+import { Companion3D } from "@/components/muse/Companion3D";
+import { companionName } from "@/lib/muse/companion";
 import { Sheet } from "@/components/muse/Sheet";
 import { PearlFlight, type PearlTrip } from "@/components/muse/MemoryPearl";
 import { StreamText } from "@/components/muse/StreamText";
@@ -34,6 +36,8 @@ function MuseChat() {
   const search = useSearchParams();
   const { userId } = useSession();
   const { key, prefs } = useMuse();
+  const pet = prefs.companion;
+  const who = companionName(pet);
 
   const [convId, setConvId] = useState<string | null>(() => (params.id === "nouvelle" ? null : params.id));
   const [messages, setMessages] = useState<MuseMessage[] | null>(convId ? null : []);
@@ -94,6 +98,7 @@ function MuseChat() {
       memories: await memoriesForRequest(),
       persona: prefs.persona.trim() ? prefs.persona.trim().slice(0, 600) : undefined,
       tone: prefs.tone,
+      companion: prefs.companion ? { animal: prefs.companion.animal, name: prefs.companion.name } : undefined,
     });
     if (!res.ok) {
       setThinking(false);
@@ -110,7 +115,7 @@ function MuseChat() {
       setSaveError("La réponse n'a pas pu être enregistrée.");
     }
     setThinking(false);
-  }, [key, sb, userId, prefs.tone, prefs.persona, memoriesForRequest]);
+  }, [key, sb, userId, prefs.tone, prefs.persona, prefs.companion, memoriesForRequest]);
 
   const send = async (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -177,9 +182,10 @@ function MuseChat() {
     <div className="flex h-full flex-col">
       <header className="safe-top flex items-center gap-2 border-b border-line px-3 pb-3 pt-4">
         <Link href="/muse" aria-label="Retour à MUSE" className="flex h-11 w-11 items-center justify-center rounded-full text-mute hover:text-ink"><ArrowLeft size={20} /></Link>
+        {pet && <Companion3D animal={pet.animal} coat={pet.coat} name={pet.name} size={52} mood={thinking ? "thinking" : "idle"} interactive={false} className="-my-1 shrink-0" />}
         <div className="min-w-0 flex-1">
           <p className="eyebrow">MUSE</p>
-          <p className="truncate font-serif text-xl text-ink">Rien qu&apos;à toi.</p>
+          <p className="truncate font-serif text-xl text-ink">{pet ? pet.name : "Rien qu'à toi."}</p>
         </div>
         {prefs.memory_enabled && (
           <motion.span animate={memIcon} className="inline-flex">
@@ -209,8 +215,8 @@ function MuseChat() {
           </div>
         ) : messages.length === 0 && !thinking ? (
           <div className="flex flex-col items-center px-6 py-10 text-center">
-            <Mascot size={96} mood="curious" />
-            <p className="mt-3 font-serif text-2xl text-ink">Je t&apos;écoute.</p>
+            {pet ? <Companion3D animal={pet.animal} coat={pet.coat} name={pet.name} size={170} /> : <Mascot size={96} mood="curious" />}
+            <p className="mt-3 font-serif text-2xl text-ink">{pet ? `${pet.name} t'écoute.` : "Je t'écoute."}</p>
             <p className="mt-1 max-w-xs text-sm text-mute">Écris ce qui te traverse. Ce sera enregistré chiffré, lisible par toi seul·e.</p>
           </div>
         ) : (
@@ -271,7 +277,7 @@ function MuseChat() {
               key="thinking"
               className="mt-3 flex w-fit items-center gap-1.5 rounded-3xl rounded-bl-md border border-line bg-surface px-4 py-3"
               role="status"
-              aria-label="MUSE écrit"
+              aria-label={`${who} écrit`}
               style={{ originX: 0, originY: 1 }}
               initial={{ opacity: 0, scale: reduce ? 1 : 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
@@ -309,14 +315,14 @@ function MuseChat() {
 
       <form onSubmit={send} className="border-t border-line bg-paper px-3 pb-3 pt-2">
         <div className="flex items-end gap-2">
-          <label htmlFor="muse-input" className="sr-only">Ton message à MUSE</label>
+          <label htmlFor="muse-input" className="sr-only">Ton message à {who}</label>
           <textarea
             id="muse-input"
             className="input max-h-40 min-h-11 flex-1 resize-none"
             rows={1}
             value={input}
             maxLength={MAX_TEXT}
-            placeholder="Écris à MUSE…"
+            placeholder={`Écris à ${who}…`}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia("(pointer: fine)").matches) {

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence } from "framer-motion";
-import { ArrowLeft, Check, KeyRound, Loader2, Lock, Trash2 } from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, KeyRound, Loader2, Lock, PawPrint, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { useMuse } from "@/components/muse/MuseProvider";
 import { Toggle } from "@/components/muse/Toggle";
@@ -46,6 +46,15 @@ export default function MuseSettingsPage() {
           {status === "saved" && <span className="inline-flex items-center gap-1 text-forest"><Check size={14} /> Enregistré, chiffré.</span>}
           {status === "error" && <span className="text-danger">Le réglage n&apos;a pas pu être enregistré. Réessaie.</span>}
         </p>
+
+        <Link href="/muse/compagnon" className="card flex min-h-14 items-center gap-3 p-4">
+          <PawPrint size={20} className="text-forest" />
+          <span className="flex-1">
+            <span className="block font-serif text-xl text-ink">Ton compagnon.</span>
+            <span className="block text-sm text-mute">{prefs.companion ? `${prefs.companion.name}, l'animal qui donne un visage à MUSE.` : "Choisis un petit animal et donne-lui un nom."}</span>
+          </span>
+          <ChevronRight size={18} className="text-mute" />
+        </Link>
 
         <section className="card p-5" aria-labelledby="tone-title">
           <h2 id="tone-title" className="font-serif text-xl text-ink">Son ton.</h2>
