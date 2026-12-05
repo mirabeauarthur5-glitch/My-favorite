@@ -7,9 +7,9 @@ import { Bell, CalendarHeart, ChevronRight, Compass, Dices, Gift, KeyRound, Spar
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useSession } from "@/components/session";
 import { MediaImage } from "@/components/media";
-import { Item, Stagger } from "@/components/motion";
+import { Item, Stagger, Tilt3D } from "@/components/motion";
 import { hasOnboarded } from "@/components/onboarding/storage";
-import { DURATION, EASE, SPRING, fade, pressable, scaleIn, stagger } from "@/lib/motion";
+import { DURATION, EASE, SPRING, fade, flipIn, pressable, stagger } from "@/lib/motion";
 import type { Moment } from "@/lib/types";
 import { firstName } from "@/components/profile/utils";
 import { dateLabel, todayISO, upcoming, whenLabel, type CoupleDate, type Upcoming } from "@/lib/dates";
@@ -142,7 +142,8 @@ export default function AccueilPage() {
             </Link>
           </Item>
         )}
-        <Item>
+        <Item depth>
+          <Tilt3D max={7}>
           <MotionLink href="/dice" whileTap={{ scale: 0.985 }} transition={SPRING.snappy} className="card-hero relative flex items-center gap-4 overflow-hidden p-5">
             <Shimmer />
             <div className="relative flex-1">
@@ -154,9 +155,11 @@ export default function AccueilPage() {
             </div>
             <FloatingDice />
           </MotionLink>
+          </Tilt3D>
         </Item>
 
-        <Item>
+        <Item depth>
+          <Tilt3D max={5}>
           <Link href="/dates" className="card flex min-h-[64px] items-center gap-4 p-4" aria-label={nextDate ? `Prochaine date : ${nextDate.title}, ${whenLabel(nextDate.daysLeft)}` : "Nos dates"}>
             <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${nextDate && nextDate.daysLeft <= 7 ? "bg-forest text-on-forest" : "bg-surface-2 text-forest"}`}>
               <CalendarHeart className="h-5 w-5" aria-hidden />
@@ -176,9 +179,10 @@ export default function AccueilPage() {
             </span>
             <ChevronRight className="h-5 w-5 shrink-0 text-mute" aria-hidden />
           </Link>
+          </Tilt3D>
         </Item>
 
-        <Item className="card p-5" role="region" aria-labelledby="defi-jour">
+        <Item depth className="card p-5" role="region" aria-labelledby="defi-jour">
           <div className="flex items-center justify-between">
             <h2 id="defi-jour" className="eyebrow">Défi du jour</h2>
             <Link href="/challenges" className="text-sm text-forest underline-offset-4 hover:underline">Tous les défis</Link>
@@ -195,21 +199,23 @@ export default function AccueilPage() {
           )}
         </Item>
 
-        <Item>
+        <Item depth>
           <nav aria-label="Raccourcis" className="grid grid-cols-2 gap-3">
             {SHORTCUTS.map(({ href, label, hint, icon: Icon }) => (
-              <MotionLink key={href} href={href} whileTap={{ scale: 0.96 }} transition={SPRING.snappy} className="card group flex flex-col gap-2 p-4">
+              <Tilt3D key={href} max={10} className="h-full">
+              <MotionLink href={href} whileTap={{ scale: 0.96 }} transition={SPRING.snappy} className="card group flex h-full flex-col gap-2 p-4">
                 <motion.span className="grid h-10 w-10 place-items-center rounded-full bg-surface-2 text-forest" whileTap={reduce ? undefined : { rotate: -8, scale: 1.08 }} transition={SPRING.pop}>
                   <Icon className="h-5 w-5" />
                 </motion.span>
                 <span className="font-medium text-ink">{label}</span>
                 <span className="text-sm leading-snug text-mute">{hint}</span>
               </MotionLink>
+              </Tilt3D>
             ))}
           </nav>
         </Item>
 
-        <Item role="region" aria-labelledby="derniers-moments">
+        <Item depth role="region" aria-labelledby="derniers-moments">
           <div className="mb-3 mt-2 flex items-center justify-between">
             <h2 id="derniers-moments" className="font-serif text-2xl text-ink">Derniers Moments</h2>
             <Link href="/moments" className="flex items-center text-sm text-forest">Voir tout <ChevronRight className="h-4 w-4" /></Link>
@@ -221,7 +227,7 @@ export default function AccueilPage() {
           ) : (
             <motion.div className="grid grid-cols-2 gap-3" variants={stagger(0.08, 0.05)} initial="hidden" animate="show">
               {moments.map((m) => (
-                <MotionLink key={m.id} href="/moments" variants={reduce ? fade : scaleIn} whileTap={{ scale: 0.97 }} className="card overflow-hidden">
+                <MotionLink key={m.id} href="/moments" variants={reduce ? fade : flipIn} whileTap={{ scale: 0.97 }} className="card overflow-hidden">
                   {m.kind === "photo" && m.media_id ? (
                     <MediaImage id={m.media_id} className="aspect-square w-full object-cover" />
                   ) : (

@@ -7,7 +7,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { Monogram } from "@/components/Monogram";
 import { LiveMascot } from "@/components/motion";
 import { LaunchSplash } from "@/components/onboarding/LaunchSplash";
-import { DURATION, EASE, SPRING, haptic } from "@/lib/motion";
+import { DURATION, EASE, PERSPECTIVE, SPRING, cardFlip, haptic } from "@/lib/motion";
 import { LOGIN_MESSAGES, OTP_RESEND_S, OTP_VALIDITY_S, classifyAuthError, mmss, type LoginError } from "@/components/profile/utils";
 
 export default function LoginPage() {
@@ -125,10 +125,10 @@ export default function LoginPage() {
       <LaunchSplash />
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: DURATION.slow, ease: EASE }}>
         <div className="mb-16 flex flex-col items-center text-center">
-          <motion.div initial={reduce ? false : { scale: 0.6, rotate: -20, opacity: 0 }} animate={{ scale: 1, rotate: 0, opacity: 1 }} transition={SPRING.gentle}>
+          <motion.div style={{ transformPerspective: PERSPECTIVE.near }} initial={reduce ? false : { scale: 0.6, rotateY: -360, opacity: 0 }} animate={{ scale: 1, rotateY: 0, opacity: 1 }} transition={{ duration: 1.1, ease: EASE }}>
             <Monogram size={64} />
           </motion.div>
-          <motion.h1 className="mt-5 font-serif text-3xl tracking-[0.14em] text-ink" initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.12, duration: DURATION.story, ease: EASE }}>
+          <motion.h1 className="mt-5 font-serif text-3xl tracking-[0.14em] text-ink" style={{ transformPerspective: PERSPECTIVE.near, transformOrigin: "50% 100%" }} initial={reduce ? false : { opacity: 0, rotateX: -80, y: 10 }} animate={{ opacity: 1, rotateX: 0, y: 0 }} transition={{ delay: 0.25, duration: DURATION.story, ease: EASE }}>
             MY FAVORITE
           </motion.h1>
           <motion.p className="mt-2 font-serif text-lg italic text-mute" initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.35, duration: DURATION.slow }}>
@@ -136,7 +136,7 @@ export default function LoginPage() {
           </motion.p>
         </div>
 
-        <motion.div className="relative" initial={reduce ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25, ...SPRING.soft }}>
+        <motion.div className="relative" style={{ transformPerspective: PERSPECTIVE.far, transformOrigin: "50% 100%" }} initial={reduce ? false : { opacity: 0, y: 40, rotateX: 35 }} animate={{ opacity: 1, y: 0, rotateX: 0 }} transition={{ delay: 0.35, ...SPRING.gentle }}>
           <motion.div className="pointer-events-none absolute -top-14 right-4 z-10" initial={reduce ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5, ...SPRING.soft }}>
             <LiveMascot
               key={success ? "ok" : step}
@@ -149,7 +149,7 @@ export default function LoginPage() {
           <motion.div animate={shake}>
             <AnimatePresence mode="wait">
               {step === "password" ? (
-                <motion.form key="password" noValidate onSubmit={signInWithPassword} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="card space-y-4 p-6">
+                <motion.form key="password" noValidate onSubmit={signInWithPassword} variants={reduce ? undefined : cardFlip} initial={reduce ? { opacity: 0 } : "hidden"} animate={reduce ? { opacity: 1 } : "show"} exit={reduce ? { opacity: 0 } : "exit"} className="card space-y-4 p-6">
                   <div>
                     <h2 className="font-serif text-2xl text-ink">Bon retour.</h2>
                     <p className="mt-1 text-sm text-mute">Ton e-mail et ton mot de passe.</p>
@@ -181,7 +181,7 @@ export default function LoginPage() {
                   </div>
                 </motion.form>
               ) : step === "email" ? (
-                <motion.form key="email" noValidate onSubmit={sendCode} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="card space-y-4 p-6">
+                <motion.form key="email" noValidate onSubmit={sendCode} variants={reduce ? undefined : cardFlip} initial={reduce ? { opacity: 0 } : "hidden"} animate={reduce ? { opacity: 1 } : "show"} exit={reduce ? { opacity: 0 } : "exit"} className="card space-y-4 p-6">
                   <div>
                     <h2 className="font-serif text-2xl text-ink">Un code, par e-mail.</h2>
                     <p className="mt-1 text-sm text-mute">Pour ta première connexion, ou si tu as oublié ton mot de passe.</p>
@@ -201,7 +201,7 @@ export default function LoginPage() {
                   </div>
                 </motion.form>
               ) : (
-                <motion.form key="code" onSubmit={verify} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="card space-y-4 p-6">
+                <motion.form key="code" onSubmit={verify} variants={reduce ? undefined : cardFlip} initial={reduce ? { opacity: 0 } : "hidden"} animate={reduce ? { opacity: 1 } : "show"} exit={reduce ? { opacity: 0 } : "exit"} className="card space-y-4 p-6">
                   <div>
                     <h2 className="font-serif text-2xl text-ink">Vérifie tes e-mails.</h2>
                     <p className="mt-1 text-sm text-mute">
@@ -267,7 +267,7 @@ export default function LoginPage() {
                         />
                       );
                     })}
-                  <motion.span className="grid h-16 w-16 place-items-center rounded-full bg-forest text-on-forest" initial={{ scale: reduce ? 1 : 0 }} animate={{ scale: 1 }} transition={SPRING.pop}>
+                  <motion.span className="grid h-16 w-16 place-items-center rounded-full bg-forest text-on-forest" style={{ transformPerspective: PERSPECTIVE.near }} initial={reduce ? { scale: 1 } : { scale: 0, rotateY: 180 }} animate={{ scale: 1, rotateY: 0 }} transition={SPRING.pop}>
                     <Check className="h-8 w-8" strokeWidth={2.6} />
                   </motion.span>
                 </div>
