@@ -75,7 +75,8 @@ export default function LoginPage() {
     setSuccess(true);
     haptic(15);
     if (!reduce) await new Promise((r) => setTimeout(r, 420));
-    router.replace("/accueil");
+    // La porte avec la clé s'ouvre sur l'Accueil (voir DoorGate).
+    router.replace("/accueil?porte=1");
     router.refresh();
   }
 
